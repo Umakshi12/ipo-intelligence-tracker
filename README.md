@@ -54,6 +54,7 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
 - IPO records and observations are stored in SQLite by default.
 - CSV import template: `data/templates/ipo_import_template.csv`.
+- CSV import validates the whole file before one atomic transaction, supports timezone-aware `published_at`, and always server-stamps `retrieved_at`; see [Data Import Guide](docs/DATA_IMPORT.md).
 - CSV/API instructions: [Data Import Guide](docs/DATA_IMPORT.md).
 - PDF offer-document extraction: [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md).
 - Official source review and adapter rules: [Source Adapter Plan](docs/SOURCE_ADAPTERS.md).
