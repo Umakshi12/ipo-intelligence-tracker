@@ -9,13 +9,13 @@ Status legend: **Done** = implemented and covered by tests where applicable; **P
 | M2 | Transparent heuristic baseline | Partial | app/scoring.py; experimental and not validated |
 | M3 | React + Vite dashboard foundation | Done | frontend/src |
 | M4 | Backend tests and CI configuration | Partial | tests/ and workflow exist; latest remote run must be checked before claiming green |
-| M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models; CSV importer validates all rows before a single atomic transaction, supports timezone-aware published_at, and always server-stamps retrieved_at; migrations remain |
+| M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models; atomic validated CSV import and provenance timestamps; migrations remain |
 | M6 | RHP/DRHP PDF extraction | Partial | page text, SHA-256, basic candidate lines and human-review flags; no OCR, table extraction or review UI |
-| M7 | Official NSE/BSE source adapters | Blocked / pending review | Official source links identified; permitted automated access, terms and redistribution rights must be confirmed before adapter implementation |
-| M8 | Historical dataset and point-in-time backtesting | Partial | dataset API enforces publication and retrieval cutoffs, feature allowlist, provenance and chronological median-baseline holdout; immutable dataset versions, rolling tests and trained model remain |
+| M7 | Source governance and exchange adapters | Partial / blocked for automation | Source registry and pending-review workflow implemented; automated NSE/BSE adapters remain blocked pending documented access and rights |
+| M8 | Historical dataset and point-in-time backtesting | Partial | point-in-time dataset, deterministic feature selection, immutable-in-app snapshots with SHA-256, fixed holdout and expanding-window median baseline; trained feature model and external hash anchoring remain |
 | M9 | Watchlists, saved research and alerts | Not started | authenticated workflows, notification preferences and tests |
 | M10 | Production deployment, security and monitoring | Not started | migrations, auth, rate limits, observability, backups and runbook |
 
 ## Current delivery note
 
-The PDF extractor is a review assistant, not an autonomous financial-statement parser. It never writes detected numbers into observations. The point-in-time dataset is intentionally conservative: data loaded retrospectively without trustworthy historical retrieval timestamps is excluded. The chronological benchmark is a baseline only, not a trained model. No live exchange feed is connected. The application does not source, estimate, publish or distribute GMP.
+The PDF extractor is a review assistant, not an autonomous financial-statement parser. It never writes detected numbers into observations. Source registration does not approve automated access or redistribution. The point-in-time dataset excludes data without trustworthy publication and retrieval timestamps. Snapshot hashes provide reproducibility checks but are not externally tamper-proof. Rolling evaluation is a median baseline only, not a trained model. No live exchange feed is connected. The application does not source, estimate, publish or distribute GMP.
