@@ -12,10 +12,10 @@ Status legend: **Done** = implemented and covered by tests where applicable; **P
 | M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models and import API; import transaction hardening and migrations remain |
 | M6 | RHP/DRHP PDF extraction | Partial | page text, SHA-256, basic candidate lines and human-review flags; no OCR, table extraction or review UI |
 | M7 | Official NSE/BSE source adapters | Blocked / pending review | Official source links identified; permitted automated access, terms and redistribution rights must be confirmed before adapter implementation |
-| M8 | Historical dataset and point-in-time backtesting | Not started | versioned point-in-time features, outcomes, leakage checks and chronological holdout |
+| M8 | Historical dataset and point-in-time backtesting | Partial | dataset API enforces publication and retrieval cutoffs, feature allowlist, provenance and chronological median-baseline holdout; immutable dataset versions, rolling tests and trained model remain |
 | M9 | Watchlists, saved research and alerts | Not started | authenticated workflows, notification preferences and tests |
 | M10 | Production deployment, security and monitoring | Not started | migrations, auth, rate limits, observability, backups and runbook |
 
 ## Current delivery note
 
-The PDF extractor is a review assistant, not an autonomous financial-statement parser. It never writes detected numbers into observations. No live exchange feed is connected. SEBI's November 23 and December 16, 2026 GMP communications are reflected in the product boundary: this project does not source, estimate, publish or distribute GMP.
+The PDF extractor is a review assistant, not an autonomous financial-statement parser. It never writes detected numbers into observations. The point-in-time dataset is intentionally conservative: data loaded retrospectively without trustworthy historical retrieval timestamps is excluded. The chronological benchmark is a baseline only, not a trained model. No live exchange feed is connected. The application does not source, estimate, publish or distribute GMP.
