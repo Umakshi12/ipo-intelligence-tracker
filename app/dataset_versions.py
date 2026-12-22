@@ -31,6 +31,11 @@ def serialize_snapshot(row: DatasetSnapshot, include_payload: bool = False) -> d
     }
     if include_payload:
         result["dataset"] = json.loads(row.payload_json)
+        actual_hash = hashlib.sha256(row.payload_json.encode("utf-8")).hexdigest()
+        result["integrity_check"] = {
+            "verified": actual_hash == row.snapshot_hash,
+            "algorithm": "sha256",
+        }
     return result
 
 
