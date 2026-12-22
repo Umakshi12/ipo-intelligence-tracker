@@ -74,6 +74,7 @@ def build_point_in_time_dataset(db: Session) -> dict[str, Any]:
         ).all()
         features: dict[str, float] = {}
         provenance = []
+        eligible = []
         for obs in observations:
             published = _parse_timestamp(obs.published_at)
             retrieved = obs.retrieved_at
@@ -82,7 +83,13 @@ def build_point_in_time_dataset(db: Session) -> dict[str, Any]:
             # Missing publication time is not sufficient evidence of point-in-time availability.
             if not published or published > cutoff or retrieved > cutoff:
                 continue
-            features[obs.metric] = float(obs.value)
+            eligible.append((published, retrieved, obs.id, obs))
+        # Deterministic tie-break: latest publication, then retrieval, then observation ID.
+        selected = {}
+        for published, retrieved, obs_id, obs in sorted(eligible, key=lambda item: (item[0], item[1], item[2])):
+            selected[obs.metric] = (published, retrieved, obs)
+        for metric, (published, retrieved, obs) in sorted(selected.items()):
+            features[metric] = float(obs.value)
             provenance.append({
                 "observation_id": obs.id,
                 "metric": obs.metric,
