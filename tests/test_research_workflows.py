@@ -46,6 +46,7 @@ def test_dataset_snapshot_is_retrievable_and_hash_is_stable_for_same_data():
     detail = client.get(f"/api/v1/datasets/snapshots/{a['id']}")
     assert detail.status_code == 200
     assert detail.json()["dataset"]["record_count"] == a["record_count"]
+    assert detail.json()["integrity_check"] == {"verified": True, "algorithm": "sha256"}
 
 
 def test_rolling_backtest_validates_minimum_training_size():
