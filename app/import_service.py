@@ -1,30 +1,113 @@
 import csv
+import math
+from datetime import date, datetime
 from io import StringIO
-from sqlalchemy.orm import Session
-from app.data_service import create_ipo, add_observation
 
-REQUIRED = {'company_name', 'issue_price'}
-OPTIONAL = {'symbol', 'issue_open_date', 'issue_close_date', 'listing_date', 'listing_price',
-            'qib_subscription', 'nii_subscription', 'retail_subscription', 'revenue_growth_pct',
-            'pat_margin_pct', 'debt_to_equity', 'pe_premium_vs_peers_pct'}
+from sqlalchemy.orm import Session
+
+from app.models import IPO, Observation
+
+REQUIRED = {"company_name", "issue_price"}
+IPO_FIELDS = {"symbol", "issue_open_date", "issue_close_date", "listing_date", "listing_price"}
+METRICS = {
+    "qib_subscription", "nii_subscription", "retail_subscription",
+    "revenue_growth_pct", "pat_margin_pct", "debt_to_equity",
+    "pe_premium_vs_peers_pct", "revenue", "pat", "ebitda",
+    "total_assets", "borrowings", "net_worth",
+}
+OPTIONAL = IPO_FIELDS | METRICS | {"published_at"}
+MAX_ROWS = 5000
+
+
+def _number(value: str, field: str, line: int, *, positive: bool = False) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid number for {field} on CSV line {line}") from None
+    if not math.isfinite(number) or (positive and number <= 0):
+        raise ValueError(f"Invalid number for {field} on CSV line {line}")
+    return number
+
+
+def _iso_date(value: str, field: str, line: int) -> str:
+    try:
+        return date.fromisoformat(value[:10]).isoformat()
+    except (TypeError, ValueError):
+        raise ValueError(f"Expected YYYY-MM-DD for {field} on CSV line {line}") from None
+
+
+def _iso_timestamp(value: str, line: int) -> str:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid ISO-8601 published_at on CSV line {line}") from None
+    if parsed.tzinfo is None:
+        raise ValueError(f"published_at must include a timezone on CSV line {line}")
+    return parsed.isoformat()
+
 
 def import_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None):
+    """Validate the entire file first, then commit all records in one transaction."""
+    if not source_name or not source_name.strip():
+        raise ValueError("source_name is required")
     reader = csv.DictReader(StringIO(content))
     if not reader.fieldnames or not REQUIRED.issubset(set(reader.fieldnames)):
-        raise ValueError('CSV must include company_name and issue_price columns')
-    created = []
+        raise ValueError("CSV must include company_name and issue_price columns")
+    unknown = set(reader.fieldnames) - REQUIRED - OPTIONAL
+    if unknown:
+        raise ValueError("Unsupported CSV columns: " + ", ".join(sorted(unknown)))
+
+    prepared = []
     for line, row in enumerate(reader, start=2):
-        if not row.get('company_name') or not row.get('issue_price'):
-            raise ValueError(f'Missing required value on CSV line {line}')
-        ipo_data = {'company_name': row['company_name'].strip(), 'issue_price': float(row['issue_price'])}
-        for key in ('symbol','issue_open_date','issue_close_date','listing_date'):
-            if row.get(key): ipo_data[key] = row[key].strip()
-        if row.get('listing_price'): ipo_data['listing_price'] = float(row['listing_price'])
-        ipo = create_ipo(db, ipo_data)
-        for metric in OPTIONAL - REQUIRED - {'symbol','issue_open_date','issue_close_date','listing_date','listing_price'}:
-            if row.get(metric) not in (None, ''):
-                add_observation(db, ipo.id, {'metric': metric, 'value': float(row[metric]),
-                    'unit': 'x' if 'subscription' in metric else '%', 'source_name': source_name,
-                    'source_url': source_url, 'verification_status': 'user_entered'})
-        created.append(ipo.id)
-    return created
+        if line > MAX_ROWS + 1:
+            raise ValueError(f"CSV cannot exceed {MAX_ROWS} data rows")
+        name = (row.get("company_name") or "").strip()
+        raw_price = (row.get("issue_price") or "").strip()
+        if not name or not raw_price:
+            raise ValueError(f"Missing required value on CSV line {line}")
+        ipo_data = {
+            "company_name": name,
+            "issue_price": _number(raw_price, "issue_price", line, positive=True),
+        }
+        for key in ("symbol",):
+            if row.get(key):
+                ipo_data[key] = row[key].strip()
+        for key in ("issue_open_date", "issue_close_date", "listing_date"):
+            if row.get(key):
+                ipo_data[key] = _iso_date(row[key].strip(), key, line)
+        if row.get("listing_price"):
+            ipo_data["listing_price"] = _number(row["listing_price"], "listing_price", line, positive=True)
+
+        observations = []
+        published_at = _iso_timestamp(row["published_at"].strip(), line) if row.get("published_at") else None
+        for metric in sorted(METRICS):
+            raw = row.get(metric)
+            if raw not in (None, ""):
+                observations.append({
+                    "metric": metric,
+                    "value": _number(raw, metric, line),
+                    "unit": "x" if "subscription" in metric or metric in {"debt_to_equity", "pe_premium_vs_peers_pct"} else "",
+                    "source_name": source_name.strip(),
+                    "source_url": source_url,
+                    "published_at": published_at,
+                    "verification_status": "user_entered",
+                })
+        prepared.append((ipo_data, observations))
+
+    if not prepared:
+        raise ValueError("CSV contains no data rows")
+
+    created_ids = []
+    try:
+        for ipo_data, observations in prepared:
+            ipo = IPO(**ipo_data)
+            db.add(ipo)
+            db.flush()
+            for observation in observations:
+                db.add(Observation(ipo_id=ipo.id, **observation))
+            created_ids.append(ipo.id)
+        db.commit()
+        return created_ids
+    except Exception:
+        db.rollback()
+        raise
