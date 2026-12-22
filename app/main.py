@@ -11,10 +11,11 @@ from app.models import IPO, Observation
 from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv
 from app.backtest import run_backtest
+from app.document_extraction import extract_pdf_document
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="IPO Intelligence Tracker API", version="0.2.0",
+app = FastAPI(title="IPO Intelligence Tracker API", version="0.3.0",
               description="IPO research and experimental listing scenarios. Not actual GMP.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["*"])
@@ -40,7 +41,7 @@ class ObservationCreate(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "ipo-intelligence-tracker-api", "version": "0.2.0"}
+    return {"status": "ok", "service": "ipo-intelligence-tracker-api", "version": "0.3.0"}
 
 @app.post("/api/v1/estimate", response_model=IPOEstimateResponse)
 def create_estimate(payload: IPOEstimateRequest):
@@ -91,6 +92,17 @@ async def import_csv(file: UploadFile = File(...), source_name: str = Form(...),
     return {"imported_count": len(ids), "ipo_ids": ids,
             "verification_status": "user_entered",
             "note": "Imported values are not independently verified."}
+
+@app.post("/api/v1/documents/extract")
+async def extract_offer_document(file: UploadFile = File(...),
+                                 source_url: str | None = Form(default=None)):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=415, detail="Upload an RHP/DRHP .pdf file")
+    raw = await file.read()
+    try:
+        return extract_pdf_document(file.filename, raw, source_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
 @app.get("/api/v1/backtest/summary")
 def backtest_summary(db: Session = Depends(get_db)):
