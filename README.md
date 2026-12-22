@@ -12,7 +12,9 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
 - RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
 - Point-in-time dataset endpoint with an explicit feature allowlist, publication/retrieval cutoff checks and per-feature provenance.
-- Chronological holdout benchmark using a training-period median-return baseline; not an ML model.
+- Chronological holdout and expanding-window walk-forward benchmarks using a training-period median-return baseline; not an ML model.
+- Source governance registry that records terms, access method and pending-review status without enabling scraping.
+- Immutable-in-app dataset snapshots with canonical JSON and SHA-256 content hashes, plus stored backtest manifests.
 - Backend tests and GitHub Actions CI configuration.
 
 ## Repository structure
@@ -68,6 +70,9 @@ Upload a PDF to `POST /api/v1/documents/extract` using multipart field `file` an
 
 - `GET /api/v1/dataset/point-in-time` builds eligible historical feature rows with provenance.
 - `GET /api/v1/backtest/point-in-time?train_fraction=0.7` evaluates a chronological holdout against a training-period median-return baseline.
+- `POST /api/v1/datasets/snapshots` creates a versioned dataset snapshot; list and retrieve snapshots with `GET /api/v1/datasets/snapshots` and `GET /api/v1/datasets/snapshots/{id}`.
+- `POST /api/v1/backtest/rolling?min_train_size=3` runs an expanding-window walk-forward baseline; `GET /api/v1/backtest/runs` lists stored run manifests.
+- `POST /api/v1/sources` registers a candidate data source; all new entries remain `pending_review`. `GET /api/v1/sources` lists the registry.
 - Features are admitted only when both their publication and retrieval timestamps are on/before the IPO issue-open cutoff. Late or un-timestamped observations are excluded to reduce look-ahead leakage.
 - The baseline is not a trained model and may return `insufficient_data`. Do not backdate historical observations or treat a small sample as evidence of predictive edge.
 
@@ -87,7 +92,7 @@ See [Model Specification](docs/MODEL.md) and [Validation Plan](docs/VALIDATION.m
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Official exchange ingestion, OCR/table-aware extraction, immutable dataset versioning, robust rolling backtests, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
