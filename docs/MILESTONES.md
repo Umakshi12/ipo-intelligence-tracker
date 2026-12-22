@@ -9,7 +9,7 @@ Status legend: **Done** = implemented and covered by tests where applicable; **P
 | M2 | Transparent heuristic baseline | Partial | app/scoring.py; experimental and not validated |
 | M3 | React + Vite dashboard foundation | Done | frontend/src |
 | M4 | Backend tests and CI configuration | Partial | tests/ and workflow exist; latest remote run must be checked before claiming green |
-| M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models and import API; import transaction hardening and migrations remain |
+| M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models; CSV importer validates all rows before a single atomic transaction, supports timezone-aware published_at, and always server-stamps retrieved_at; migrations remain |
 | M6 | RHP/DRHP PDF extraction | Partial | page text, SHA-256, basic candidate lines and human-review flags; no OCR, table extraction or review UI |
 | M7 | Official NSE/BSE source adapters | Blocked / pending review | Official source links identified; permitted automated access, terms and redistribution rights must be confirmed before adapter implementation |
 | M8 | Historical dataset and point-in-time backtesting | Partial | dataset API enforces publication and retrieval cutoffs, feature allowlist, provenance and chronological median-baseline holdout; immutable dataset versions, rolling tests and trained model remain |
