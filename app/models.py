@@ -1,7 +1,12 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Float, DateTime, ForeignKey, Text, Integer
+from sqlalchemy import String, Float, DateTime, ForeignKey, Text, Integer, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
 
 class IPO(Base):
     __tablename__ = 'ipos'
@@ -13,8 +18,9 @@ class IPO(Base):
     issue_close_date: Mapped[str | None] = mapped_column(String(20), nullable=True)
     listing_date: Mapped[str | None] = mapped_column(String(20), nullable=True)
     listing_price: Mapped[float | None] = mapped_column(Float, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     observations: Mapped[list['Observation']] = relationship(back_populates='ipo', cascade='all, delete-orphan')
+
 
 class Observation(Base):
     __tablename__ = 'observations'
@@ -27,6 +33,43 @@ class Observation(Base):
     source_name: Mapped[str] = mapped_column(String(120))
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     published_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     verification_status: Mapped[str] = mapped_column(String(30), default='user_entered')
     ipo: Mapped[IPO] = relationship(back_populates='observations')
+
+
+class SourceRegistry(Base):
+    __tablename__ = 'source_registry'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_name: Mapped[str] = mapped_column(String(160), unique=True, index=True)
+    source_type: Mapped[str] = mapped_column(String(40))
+    base_url: Mapped[str] = mapped_column(Text)
+    terms_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    access_method: Mapped[str] = mapped_column(String(40))
+    permitted_use: Mapped[str] = mapped_column(Text)
+    redistribution_allowed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    review_status: Mapped[str] = mapped_column(String(30), default='pending_review')
+    reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class DatasetSnapshot(Base):
+    __tablename__ = 'dataset_snapshots'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    snapshot_hash: Mapped[str] = mapped_column(String(64), index=True)
+    schema_version: Mapped[str] = mapped_column(String(20), default='1.0')
+    record_count: Mapped[int] = mapped_column(Integer)
+    payload_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class BacktestRun(Base):
+    __tablename__ = 'backtest_runs'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    snapshot_id: Mapped[int] = mapped_column(ForeignKey('dataset_snapshots.id'), index=True)
+    method: Mapped[str] = mapped_column(String(80))
+    config_json: Mapped[str] = mapped_column(Text)
+    results_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
