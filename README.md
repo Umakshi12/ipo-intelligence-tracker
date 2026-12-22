@@ -2,7 +2,7 @@
 
 A research dashboard for Indian IPOs that separates **sourced exchange/company data** from **experimental listing-outcome scenarios**.
 
-> **This project does not calculate, collect or publish actual Grey Market Premium (GMP).** GMP is an unofficial and unverified grey-market quote. Exchange subscription data and company fundamentals cannot reveal it. SEBI issued a GMP advisory on November 23, 2026 and a further advisory dated December 16, 2026. The product deliberately excludes GMP collection and display.
+> **This project does not calculate, collect or publish actual Grey Market Premium (GMP).** GMP is an unofficial and unverified grey-market quote. Exchange subscription data and company fundamentals cannot reveal it. The product deliberately excludes GMP collection and display.
 
 ## Current implementation
 
@@ -11,12 +11,14 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - React + Vite manual-input scenario dashboard.
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
 - RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
+- Point-in-time dataset endpoint with an explicit feature allowlist, publication/retrieval cutoff checks and per-feature provenance.
+- Chronological holdout benchmark using a training-period median-return baseline; not an ML model.
 - Backend tests and GitHub Actions CI configuration.
 
 ## Repository structure
 
 ```
-app/                    FastAPI API, persistence, extraction and scoring
+app/                    FastAPI API, persistence, extraction, scoring and backtesting
 frontend/               React + Vite dashboard
 docs/                   Product, architecture, data and model documentation
 tests/                  Backend tests
@@ -61,6 +63,15 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
 Upload a PDF to `POST /api/v1/documents/extract` using multipart field `file` and optional `source_url`. The endpoint extracts embedded text page by page and highlights possible financial lines. Candidates remain **unverified** and **must be reviewed** for metric, reporting period, standalone/consolidated basis and units. Scanned PDFs need OCR/manual review; OCR is not yet implemented. Original PDF bytes are not retained.
 
+## Point-in-time dataset and backtest
+
+- `GET /api/v1/dataset/point-in-time` builds eligible historical feature rows with provenance.
+- `GET /api/v1/backtest/point-in-time?train_fraction=0.7` evaluates a chronological holdout against a training-period median-return baseline.
+- Features are admitted only when both their publication and retrieval timestamps are on/before the IPO issue-open cutoff. Late or un-timestamped observations are excluded to reduce look-ahead leakage.
+- The baseline is not a trained model and may return `insufficient_data`. Do not backdate historical observations or treat a small sample as evidence of predictive edge.
+
+See [Point-in-Time Backtest Guide](docs/POINT_IN_TIME_BACKTEST.md).
+
 ## Data sources and compliance
 
 Preferred sources are official NSE/BSE publications, issuer offer documents, registrar publications and licensed data providers whose terms permit the intended use. No undocumented endpoint scraping, access-control evasion, private-group scraping or unlicensed redistribution is implemented.
@@ -69,13 +80,13 @@ See [Data Policy](docs/DATA_POLICY.md).
 
 ## Model status
 
-The baseline is a hand-weighted heuristic, **not a trained or validated machine-learning model**. It is not suitable as a standalone basis for investment decisions. A credible model requires a versioned historical dataset, point-in-time features and chronological holdout validation.
+The baseline is a hand-weighted heuristic, **not a trained or validated machine-learning model**. It is not suitable as a standalone basis for investment decisions. A credible model requires a larger versioned historical dataset, point-in-time features and repeated chronological holdout validation.
 
 See [Model Specification](docs/MODEL.md) and [Validation Plan](docs/VALIDATION.md).
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Official exchange ingestion, OCR/table-aware extraction, point-in-time historical backtesting, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Official exchange ingestion, OCR/table-aware extraction, immutable dataset versioning, robust rolling backtests, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
