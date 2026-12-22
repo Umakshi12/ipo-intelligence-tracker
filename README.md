@@ -1,40 +1,32 @@
 # IPO Intelligence Tracker
 
-A research dashboard for Indian IPOs that separates **verified exchange/company data** from **model-estimated listing scenarios**.
+A research dashboard for Indian IPOs that separates **sourced exchange/company data** from **experimental listing-outcome scenarios**.
 
-> **This project does not calculate or publish actual Grey Market Premium (GMP).** GMP is an unofficial grey-market quote. NSE/BSE subscription data and company fundamentals cannot reveal the price of an unobserved grey-market transaction. The application never labels a model output as GMP.
-
-## Product goals
-
-- Bring IPO issue details, subscription data and issuer fundamentals into one research workflow.
-- Show source, timestamp and verification status for every imported data point.
-- Produce a transparent, experimental listing-outcome scenario only when sufficient inputs exist.
-- Backtest estimates against actual listing outcomes before making predictive-performance claims.
+> **This project does not calculate, collect or publish actual Grey Market Premium (GMP).** GMP is an unofficial and unverified grey-market quote. Exchange subscription data and company fundamentals cannot reveal it. SEBI issued a GMP advisory on November 23, 2026 and a further advisory dated December 16, 2026. The product deliberately excludes GMP collection and display.
 
 ## Current implementation
 
-- FastAPI backend with health and IPO-estimate endpoints.
-- Transparent baseline scoring model, explicitly marked **experimental / unvalidated**.
-- React + Vite frontend scaffold.
-- Pydantic input validation and API tests.
-- GitHub Actions CI for backend tests and frontend build.
-- Architecture, data policy, model limitations and milestone documentation.
+- FastAPI backend with IPO records, source-labelled observations, CSV import and descriptive listing-outcome summary.
+- SQLite persistence by default, configurable with `DATABASE_URL`.
+- React + Vite manual-input scenario dashboard.
+- Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
+- RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
+- Backend tests and GitHub Actions CI configuration.
 
 ## Repository structure
 
 ```
-app/                    FastAPI application and model
+app/                    FastAPI API, persistence, extraction and scoring
 frontend/               React + Vite dashboard
 docs/                   Product, architecture, data and model documentation
 tests/                  Backend tests
+data/templates/         CSV import template
 .github/workflows/      CI
 ```
 
 ## Run locally
 
-### Requirements
-- Python 3.11+
-- Node.js 20+
+Requirements: Python 3.11+ and Node.js 20+.
 
 ### Backend
 ```bash
@@ -58,27 +50,32 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
 ## Data management
 
-- SQLite persistence is enabled by default.
-- IPO records and source-labelled observations are available through the API.
+- IPO records and observations are stored in SQLite by default.
 - CSV import template: `data/templates/ipo_import_template.csv`.
-- Import instructions and endpoint details: [Data Import Guide](docs/DATA_IMPORT.md).
-- Historical endpoint currently provides descriptive issue-to-listing outcomes only; it is not predictive backtesting.
+- CSV/API instructions: [Data Import Guide](docs/DATA_IMPORT.md).
+- PDF offer-document extraction: [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md).
+- Official source review and adapter rules: [Source Adapter Plan](docs/SOURCE_ADAPTERS.md).
+- Current historical summary is descriptive only. It is not a predictive backtest.
+
+## RHP / DRHP extraction
+
+Upload a PDF to `POST /api/v1/documents/extract` using multipart field `file` and optional `source_url`. The endpoint extracts embedded text page by page and highlights possible financial lines. Candidates remain **unverified** and **must be reviewed** for metric, reporting period, standalone/consolidated basis and units. Scanned PDFs need OCR/manual review; OCR is not yet implemented. Original PDF bytes are not retained.
 
 ## Data sources and compliance
 
-Use official NSE/BSE issue and subscription publications, issuer RHP/DRHP documents, registrar notices, and market-data providers whose licences permit the intended use. Record source URL, retrieval time, period, units and verification status. Do not bypass access controls, scrape private groups, or redistribute data contrary to provider terms or applicable rules.
+Preferred sources are official NSE/BSE publications, issuer offer documents, registrar publications and licensed data providers whose terms permit the intended use. No undocumented endpoint scraping, access-control evasion, private-group scraping or unlicensed redistribution is implemented.
 
 See [Data Policy](docs/DATA_POLICY.md).
 
 ## Model status
 
-The baseline is a hand-weighted heuristic, **not a trained or validated machine-learning model**. It is useful for demonstrating a reproducible research workflow, not for forecasting returns. No estimate should be relied on as the sole basis for an investment decision.
+The baseline is a hand-weighted heuristic, **not a trained or validated machine-learning model**. It is not suitable as a standalone basis for investment decisions. A credible model requires a versioned historical dataset, point-in-time features and chronological holdout validation.
 
 See [Model Specification](docs/MODEL.md) and [Validation Plan](docs/VALIDATION.md).
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). The initial commit is a working foundation, not a claim that automated exchange ingestion, a historical dataset, model backtesting or production deployment are complete.
+See [Milestones](docs/MILESTONES.md). Official exchange ingestion, OCR/table-aware extraction, point-in-time historical backtesting, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
