@@ -56,6 +56,14 @@ npm run dev
 ```
 Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
+## Data management
+
+- SQLite persistence is enabled by default.
+- IPO records and source-labelled observations are available through the API.
+- CSV import template: `data/templates/ipo_import_template.csv`.
+- Import instructions and endpoint details: [Data Import Guide](docs/DATA_IMPORT.md).
+- Historical endpoint currently provides descriptive issue-to-listing outcomes only; it is not predictive backtesting.
+
 ## Data sources and compliance
 
 Use official NSE/BSE issue and subscription publications, issuer RHP/DRHP documents, registrar notices, and market-data providers whose licences permit the intended use. Record source URL, retrieval time, period, units and verification status. Do not bypass access controls, scrape private groups, or redistribute data contrary to provider terms or applicable rules.
