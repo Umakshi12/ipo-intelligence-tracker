@@ -12,6 +12,7 @@ from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv
 from app.backtest import run_backtest
 from app.document_extraction import extract_pdf_document
+from app.point_in_time import build_point_in_time_dataset, run_chronological_backtest
 
 Base.metadata.create_all(bind=engine)
 
@@ -109,3 +110,16 @@ async def extract_offer_document(file: UploadFile = File(...),
 @app.get("/api/v1/backtest/summary")
 def backtest_summary(db: Session = Depends(get_db)):
     return run_backtest(db)
+
+
+@app.get("/api/v1/dataset/point-in-time")
+def point_in_time_dataset(db: Session = Depends(get_db)):
+    """Return only records with source publication and retrieval before issue open."""
+    return build_point_in_time_dataset(db)
+
+@app.get("/api/v1/backtest/point-in-time")
+def point_in_time_backtest(train_fraction: float = 0.7, db: Session = Depends(get_db)):
+    try:
+        return run_chronological_backtest(db, train_fraction)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
