@@ -98,7 +98,9 @@ async def extract_offer_document(file: UploadFile = File(...),
                                  source_url: str | None = Form(default=None)):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Upload an RHP/DRHP .pdf file")
-    raw = await file.read()
+    raw = await file.read(15_000_001)
+    if len(raw) > 15_000_000:
+        raise HTTPException(status_code=413, detail="PDF must be 15 MB or smaller")
     try:
         return extract_pdf_document(file.filename, raw, source_url)
     except ValueError as exc:
