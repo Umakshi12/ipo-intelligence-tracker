@@ -2,17 +2,21 @@ from __future__ import annotations
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.orm import Session
+import json
 from app.schemas import IPOEstimateRequest, IPOEstimateResponse
 from app.scoring import estimate_listing_scenario
 from app.database import Base, engine, get_db
-from app.models import IPO, Observation
+from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun
 from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv
 from app.backtest import run_backtest
 from app.document_extraction import extract_pdf_document
 from app.point_in_time import build_point_in_time_dataset, run_chronological_backtest
+from app.source_registry import register_source, serialize_source
+from app.dataset_versions import create_dataset_snapshot, serialize_snapshot, get_snapshot
+from app.rolling_backtest import run_rolling_backtest
 
 Base.metadata.create_all(bind=engine)
 
@@ -39,6 +43,17 @@ class ObservationCreate(BaseModel):
     source_url: str | None = None
     published_at: str | None = None
     verification_status: str = "user_entered"
+
+class SourceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_name: str = Field(min_length=2, max_length=160)
+    source_type: str
+    base_url: str = Field(min_length=8, max_length=2000)
+    terms_url: str | None = None
+    access_method: str
+    permitted_use: str = Field(min_length=5, max_length=2000)
+    redistribution_allowed: bool | None = None
+    notes: str | None = None
 
 @app.get("/health")
 def health():
@@ -123,3 +138,48 @@ def point_in_time_backtest(train_fraction: float = 0.7, db: Session = Depends(ge
         return run_chronological_backtest(db, train_fraction)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+@app.get("/api/v1/sources")
+def list_sources(db: Session = Depends(get_db)):
+    rows = db.query(SourceRegistry).order_by(SourceRegistry.id.desc()).all()
+    return [serialize_source(row) for row in rows]
+
+@app.post("/api/v1/sources", status_code=201)
+def create_source(payload: SourceCreate, db: Session = Depends(get_db)):
+    try:
+        row = register_source(db, payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return serialize_source(row)
+
+@app.post("/api/v1/datasets/snapshots", status_code=201)
+def create_snapshot(db: Session = Depends(get_db)):
+    return create_dataset_snapshot(db)
+
+@app.get("/api/v1/datasets/snapshots")
+def list_snapshots(db: Session = Depends(get_db)):
+    rows = db.query(DatasetSnapshot).order_by(DatasetSnapshot.id.desc()).limit(100).all()
+    return [serialize_snapshot(row) for row in rows]
+
+@app.get("/api/v1/datasets/snapshots/{snapshot_id}")
+def read_snapshot(snapshot_id: int, db: Session = Depends(get_db)):
+    row = get_snapshot(db, snapshot_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Dataset snapshot not found")
+    return serialize_snapshot(row, include_payload=True)
+
+@app.post("/api/v1/backtest/rolling")
+def rolling_backtest(min_train_size: int = 3, db: Session = Depends(get_db)):
+    try:
+        return run_rolling_backtest(db, min_train_size)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+@app.get("/api/v1/backtest/runs")
+def list_backtest_runs(db: Session = Depends(get_db)):
+    rows = db.query(BacktestRun).order_by(BacktestRun.id.desc()).limit(100).all()
+    return [{
+        "id": row.id, "snapshot_id": row.snapshot_id, "method": row.method,
+        "config": json.loads(row.config_json), "results": json.loads(row.results_json),
+        "created_at": row.created_at.isoformat(),
+    } for row in rows]
