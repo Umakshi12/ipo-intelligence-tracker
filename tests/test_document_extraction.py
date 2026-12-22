@@ -13,3 +13,15 @@ def test_rejects_empty_pdf():
         assert False, "Expected empty PDF error"
     except ValueError as exc:
         assert "empty" in str(exc)
+
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+
+def test_pdf_endpoint_rejects_non_pdf_upload():
+    response = client.post(
+        "/api/v1/documents/extract",
+        files={"file": ("offer.pdf", b"not a pdf", "application/pdf")},
+    )
+    assert response.status_code == 422
