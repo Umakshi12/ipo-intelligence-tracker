@@ -19,8 +19,11 @@ export default function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function change(key: keyof typeof form, value: string) {
-    setForm(current => ({ ...current, [key]: key === "company_name" ? value : Number(value) }));
+  function change<K extends keyof typeof form>(key: K, value: string) {
+    setForm(current => ({
+      ...current,
+      [key]: (key === "company_name" ? value : Number(value)),
+    } as typeof form));
   }
   async function estimate(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setResult(null);
