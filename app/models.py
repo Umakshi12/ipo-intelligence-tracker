@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Float, DateTime, ForeignKey, Text, Integer, Boolean
+from sqlalchemy import String, Float, DateTime, ForeignKey, Text, Integer, Boolean, LargeBinary
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -100,7 +100,7 @@ class SourceDocument(Base):
     content_type: Mapped[str] = mapped_column(String(100), default="application/pdf")
     content_sha256: Mapped[str] = mapped_column(String(64), index=True)
     file_bytes: Mapped[int] = mapped_column(Integer)
-    content: Mapped[bytes] = mapped_column(__import__("sqlalchemy").LargeBinary)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
     source_name: Mapped[str] = mapped_column(String(160))
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
