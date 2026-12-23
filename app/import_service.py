@@ -46,72 +46,84 @@ def _iso_timestamp(value: str, line: int) -> str:
     return parsed.isoformat()
 
 
-def import_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None):
-    """Validate the entire file first, then commit all records in one transaction."""
+def import_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None,
+                   file_name: str = "upload.csv", content_sha256: str | None = None,
+                   file_bytes: int | None = None):
+    """Import a validated file and its provenance manifest in one transaction."""
+    import hashlib
+    import json
+    from app.models import ImportBatch
+
     if not source_name or not source_name.strip():
         raise ValueError("source_name is required")
+    raw = content.encode("utf-8")
+    digest = content_sha256 or hashlib.sha256(raw).hexdigest()
+    size = file_bytes if file_bytes is not None else len(raw)
     reader = csv.DictReader(StringIO(content))
     if not reader.fieldnames or not REQUIRED.issubset(set(reader.fieldnames)):
         raise ValueError("CSV must include company_name and issue_price columns")
     unknown = set(reader.fieldnames) - REQUIRED - OPTIONAL
     if unknown:
         raise ValueError("Unsupported CSV columns: " + ", ".join(sorted(unknown)))
-
     prepared = []
     for line, row in enumerate(reader, start=2):
         if line > MAX_ROWS + 1:
             raise ValueError(f"CSV cannot exceed {MAX_ROWS} data rows")
-        name = (row.get("company_name") or "").strip()
-        raw_price = (row.get("issue_price") or "").strip()
+        name, raw_price = (row.get("company_name") or "").strip(), (row.get("issue_price") or "").strip()
         if not name or not raw_price:
             raise ValueError(f"Missing required value on CSV line {line}")
-        ipo_data = {
-            "company_name": name,
-            "issue_price": _number(raw_price, "issue_price", line, positive=True),
-        }
-        for key in ("symbol",):
-            if row.get(key):
-                ipo_data[key] = row[key].strip()
-        for key in ("issue_open_date", "issue_close_date", "listing_date"):
-            if row.get(key):
-                ipo_data[key] = _iso_date(row[key].strip(), key, line)
+        ipo_data = {"company_name": name, "issue_price": _number(raw_price, "issue_price", line, positive=True)}
+        if row.get("symbol"):
+            ipo_data["symbol"] = row["symbol"].strip()
+        for key_name in ("issue_open_date", "issue_close_date", "listing_date"):
+            if row.get(key_name):
+                ipo_data[key_name] = _iso_date(row[key_name].strip(), key_name, line)
         if row.get("listing_price"):
             ipo_data["listing_price"] = _number(row["listing_price"], "listing_price", line, positive=True)
-
-        observations = []
         published_at = _iso_timestamp(row["published_at"].strip(), line) if row.get("published_at") else None
+        observations = []
         for metric in sorted(METRICS):
-            raw = row.get(metric)
-            if raw not in (None, ""):
+            raw_value = row.get(metric)
+            if raw_value not in (None, ""):
                 observations.append({
-                    "metric": metric,
-                    "value": _number(raw, metric, line),
+                    "metric": metric, "value": _number(raw_value, metric, line),
                     "unit": "x" if "subscription" in metric or metric in {"debt_to_equity", "pe_premium_vs_peers_pct"} else "",
-                    "source_name": source_name.strip(),
-                    "source_url": source_url,
-                    "published_at": published_at,
-                    "verification_status": "user_entered",
+                    "source_name": source_name.strip(), "source_url": source_url,
+                    "published_at": published_at, "verification_status": "user_entered",
                 })
         prepared.append((ipo_data, observations))
-
     if not prepared:
         raise ValueError("CSV contains no data rows")
-
-    created_ids = []
+    created_ids, observation_ids = [], []
     try:
+        batch = ImportBatch(
+            file_name=(file_name or "upload.csv")[:255], content_sha256=digest,
+            file_bytes=size, source_name=source_name.strip(), source_url=source_url,
+            row_count=len(prepared), observation_count=sum(len(obs) for _, obs in prepared),
+            imported_ipo_ids_json="[]", imported_observation_ids_json="[]",
+            verification_status="user_entered",
+        )
+        db.add(batch)
+        db.flush()
         for ipo_data, observations in prepared:
             ipo = IPO(**ipo_data)
             db.add(ipo)
             db.flush()
-            for observation in observations:
-                db.add(Observation(ipo_id=ipo.id, **observation))
             created_ids.append(ipo.id)
+            for observation in observations:
+                record = Observation(ipo_id=ipo.id, **observation)
+                db.add(record)
+                db.flush()
+                observation_ids.append(record.id)
+        batch.imported_ipo_ids_json = json.dumps(created_ids)
+        batch.imported_observation_ids_json = json.dumps(observation_ids)
         db.commit()
-        return created_ids
+        return {"ipo_ids": created_ids, "batch_id": batch.id,
+                "content_sha256": digest, "row_count": len(prepared),
+                "observation_count": len(observation_ids)}
     except Exception:
         db.rollback()
         raise
-
 
 def preview_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None):
     """Validate and summarize a CSV import without writing to the database."""
