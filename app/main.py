@@ -118,12 +118,13 @@ async def import_csv(file: UploadFile = File(...), source_name: str = Form(...),
     if len(raw) > 2_000_000:
         raise HTTPException(status_code=413, detail="CSV must be 2 MB or smaller")
     try:
-        result = import_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url,\n                                file.filename, hashlib.sha256(raw).hexdigest(), len(raw))
+        result = import_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url,
+                                file.filename, hashlib.sha256(raw).hexdigest(), len(raw))
     except (UnicodeDecodeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    return {"imported_count": len(ids), "ipo_ids": ids,
+    return {"imported_count": len(result["ipo_ids"]), **result,
             "verification_status": "user_entered",
-            "note": "Imported values are not independently verified."}
+            "note": "Imported values are not independently verified; see import batch manifest for file provenance."}
 
 
 @app.get("/api/v1/import/batches")
