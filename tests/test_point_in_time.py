@@ -9,12 +9,12 @@ from app.models import Observation
 client = TestClient(app)
 
 
-def _archive_retrieval(observation_ids):
+def _archive_retrieval(observation_ids, retrieved_at="2024-01-06T00:00:00+00:00"):
     db = SessionLocal()
     try:
         for observation_id in observation_ids:
             row = db.get(Observation, observation_id)
-            row.retrieved_at = datetime(2024, 1, 6, tzinfo=timezone.utc)
+            row.retrieved_at = datetime.fromisoformat(retrieved_at)
         db.commit()
     finally:
         db.close()
@@ -82,7 +82,10 @@ def test_point_in_time_accepts_import_schema_metric_names_and_rejects_naive_time
         "verification_status": "user_entered",
     })
     assert debt.status_code == pe.status_code == naive.status_code == 200
-    _archive_retrieval([debt.json()["id"], pe.json()["id"], naive.json()["id"]])
+    _archive_retrieval(
+        [debt.json()["id"], pe.json()["id"], naive.json()["id"]],
+        retrieved_at="2024-02-04T00:00:00+00:00",
+    )
 
     response = client.get("/api/v1/dataset/point-in-time")
     record = next(x for x in response.json()["records"] if x["ipo_id"] == ipo_id)
