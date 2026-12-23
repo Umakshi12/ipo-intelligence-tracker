@@ -10,7 +10,7 @@ from app.scoring import estimate_listing_scenario
 from app.database import Base, engine, get_db
 from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun
 from app.data_service import create_ipo, add_observation, serialize_ipo
-from app.import_service import import_ipo_csv
+from app.import_service import import_ipo_csv, preview_ipo_csv
 from app.backtest import run_backtest
 from app.document_extraction import extract_pdf_document
 from app.point_in_time import build_point_in_time_dataset, run_chronological_backtest
@@ -93,6 +93,20 @@ def create_observation(ipo_id: int, payload: ObservationCreate, db: Session = De
         raise HTTPException(status_code=422, detail=str(exc))
     return {"id": row.id, "ipo_id": row.ipo_id, "metric": row.metric,
             "value": row.value, "verification_status": row.verification_status}
+
+@app.post("/api/v1/import/csv/preview")
+async def preview_csv_import(file: UploadFile = File(...), source_name: str = Form(...),
+                             source_url: str | None = Form(default=None), db: Session = Depends(get_db)):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=415, detail="Upload a .csv file")
+    raw = await file.read(2_000_001)
+    if len(raw) > 2_000_000:
+        raise HTTPException(status_code=413, detail="CSV must be 2 MB or smaller")
+    try:
+        return preview_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url)
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
 
 @app.post("/api/v1/import/csv")
 async def import_csv(file: UploadFile = File(...), source_name: str = Form(...),
