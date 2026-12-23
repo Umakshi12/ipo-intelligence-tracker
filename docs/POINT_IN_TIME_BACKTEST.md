@@ -20,7 +20,7 @@ The current cutoff is the IPO issue-open date at 00:00 UTC. A feature observatio
 4. Its publication timestamp is no later than cutoff.
 5. Its server-recorded retrieval timestamp is also no later than cutoff.
 
-Missing or timezone-free publication timestamps are excluded. This matters because an ambiguous timestamp cannot establish when the information became public. A file uploaded today cannot be silently treated as information available before an IPO opened. Do not fabricate or backdate retrieval timestamps.
+Missing or timezone-free publication timestamps are excluded. Retrieval must not precede publication, and both timestamps must be no later than cutoff. This matters because an ambiguous timestamp or impossible chronology cannot establish when the information became available. A file uploaded today cannot be silently treated as information available before an IPO opened. Do not fabricate or backdate retrieval timestamps.
 
 Feature names match the CSV/API schema, including `debt_to_equity` and `pe_premium_vs_peers_pct`. The selected observation for each metric is deterministic: latest publication timestamp, then latest retrieval timestamp, then highest observation ID.
 
