@@ -25,6 +25,10 @@ A sample file is available at `data/templates/ipo_import_template.csv`. The samp
 - Imported observations are marked `user_entered`, not `official` or `licensed`.
 - Import is capped at 5,000 rows and 2 MB.
 
+## Historical dataset quality report
+
+Call `GET /api/v1/dataset/quality` to inspect the stored dataset without changing it. The report groups possible duplicate IPO identities (normalized symbol where available, otherwise normalized company name plus issue-open date), counts missing IPO fields, summarizes observation verification statuses and reports missing source/publication metadata. Duplicate groups are review candidates, not automatic merge instructions. Resolve them against issuer/exchange evidence before changing records. The report does not infer missing values and does not treat user-entered values as official.
+
 ## Point-in-time implications
 
 The point-in-time dataset requires both `published_at` and server-recorded `retrieved_at` to be no later than the issue-open cutoff. A retrospective upload therefore will normally be excluded, even if the publication timestamp is old. To reconstruct historical availability, use genuinely archived source snapshots and a separately reviewed process that can substantiate when the archive was retrieved. Do not fabricate or backdate retrieval timestamps.
