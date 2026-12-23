@@ -8,14 +8,14 @@ Status legend: **Done** = implemented and covered by tests where applicable; **P
 | M1 | FastAPI API and input validation | Done | app/main.py, Pydantic schemas |
 | M2 | Transparent heuristic baseline | Partial | app/scoring.py; experimental and not validated |
 | M3 | React + Vite dashboard foundation | Done | frontend/src |
-| M4 | Backend tests and CI configuration | Partial | tests/ and workflow exist; latest remote run must be checked before claiming green |
+| M4 | Backend tests and CI configuration | Done | Latest GitHub Actions run #69 completed successfully on commit 242b115 |
 | M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models; atomic validated CSV import and provenance timestamps; migrations remain |
 | M6 | RHP/DRHP PDF extraction | Partial | page text, SHA-256, basic candidate lines and human-review flags; no OCR, table extraction or review UI |
 | M7 | Source governance and exchange adapters | Partial / blocked for automation | Source registry and pending-review workflow implemented; automated NSE/BSE adapters remain blocked pending documented access and rights |
-| M8 | Historical dataset and point-in-time backtesting | Partial | point-in-time dataset, deterministic feature selection, immutable-in-app snapshots with SHA-256, fixed holdout and expanding-window median baseline; trained feature model and external hash anchoring remain |
+| M8 | Historical dataset and point-in-time backtesting | Partial | point-in-time dataset, schema-aligned feature allowlist, timezone-aware publication/retrieval cutoff, immutable-in-app snapshots with SHA-256 integrity checks, fixed holdout and expanding-window median baseline; trained feature model, external hash anchoring and representative source dataset remain |
 | M9 | Watchlists, saved research and alerts | Not started | authenticated workflows, notification preferences and tests |
 | M10 | Production deployment, security and monitoring | Not started | migrations, auth, rate limits, observability, backups and runbook |
 
 ## Current delivery note
 
-The PDF extractor is a review assistant, not an autonomous financial-statement parser. It never writes detected numbers into observations. Source registration does not approve automated access or redistribution. The point-in-time dataset excludes data without trustworthy publication and retrieval timestamps. Snapshot hashes provide reproducibility checks but are not externally tamper-proof. Rolling evaluation is a median baseline only, not a trained model. No live exchange feed is connected. The application does not source, estimate, publish or distribute GMP.
+The PDF extractor is a review assistant, not an autonomous financial-statement parser. It never writes detected numbers into observations. Source registration does not approve automated access or redistribution. The point-in-time dataset excludes data without trustworthy timezone-aware publication and retrieval timestamps. Snapshot hashes provide reproducibility checks but are not externally tamper-proof. Rolling evaluation is a median baseline only, not a trained model. No live exchange feed is connected. The application does not source, estimate, publish or distribute GMP.
