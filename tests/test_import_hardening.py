@@ -60,3 +60,30 @@ def test_csv_import_rejects_unknown_columns_and_timezone_free_timestamp():
         files={"file": ("bad-time.csv", no_timezone, "text/csv")},
     )
     assert response.status_code == 422
+
+
+def test_csv_import_creates_auditable_batch_manifest():
+    csv_body = (
+        "company_name,issue_price,qib_subscription,published_at\\n"
+        "Manifest Fixture IPO,100,4.2,2024-01-02T10:00:00+05:30\\n"
+    )
+    response = client.post(
+        "/api/v1/import/csv",
+        data={"source_name": "Issuer document", "source_url": "https://example.com/rhp.pdf"},
+        files={"file": ("manifest-fixture.csv", csv_body, "text/csv")},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["imported_count"] == 1
+    assert payload["batch_id"] > 0
+    assert len(payload["content_sha256"]) == 64
+    manifest = client.get(f"/api/v1/import/batches/{payload['batch_id']}").json()
+    assert manifest["file_name"] == "manifest-fixture.csv"
+    assert manifest["content_sha256"] == payload["content_sha256"]
+    assert manifest["imported_ipo_ids"] == payload["ipo_ids"]
+    assert len(manifest["imported_observation_ids"]) == 1
+    assert manifest["verification_status"] == "user_entered"
+
+
+def test_import_batch_not_found():
+    assert client.get("/api/v1/import/batches/99999999").status_code == 404
