@@ -111,3 +111,86 @@ def import_ipo_csv(db: Session, content: str, source_name: str, source_url: str 
     except Exception:
         db.rollback()
         raise
+
+
+def preview_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None):
+    """Validate and summarize a CSV import without writing to the database."""
+    import hashlib
+
+    raw = content.encode("utf-8")
+    if len(raw) > 2_000_000:
+        raise ValueError("CSV must be 2 MB or smaller")
+    if not source_name or not source_name.strip():
+        raise ValueError("source_name is required")
+    reader = csv.DictReader(StringIO(content))
+    if not reader.fieldnames or not REQUIRED.issubset(set(reader.fieldnames)):
+        raise ValueError("CSV must include company_name and issue_price columns")
+    unknown = set(reader.fieldnames) - REQUIRED - OPTIONAL
+    if unknown:
+        raise ValueError("Unsupported CSV columns: " + ", ".join(sorted(unknown)))
+
+    rows = []
+    for line, row in enumerate(reader, start=2):
+        if line > MAX_ROWS + 1:
+            raise ValueError(f"CSV cannot exceed {MAX_ROWS} data rows")
+        name = (row.get("company_name") or "").strip()
+        if not name:
+            raise ValueError(f"Missing required value on CSV line {line}")
+        price = _number((row.get("issue_price") or "").strip(), "issue_price", line, positive=True)
+        symbol = (row.get("symbol") or "").strip()
+        opening = _iso_date(row["issue_open_date"].strip(), "issue_open_date", line) if row.get("issue_open_date") else ""
+        if row.get("issue_close_date"):
+            _iso_date(row["issue_close_date"].strip(), "issue_close_date", line)
+        if row.get("listing_date"):
+            _iso_date(row["listing_date"].strip(), "listing_date", line)
+        if row.get("listing_price"):
+            _number(row["listing_price"], "listing_price", line, positive=True)
+        if row.get("published_at"):
+            _iso_timestamp(row["published_at"].strip(), line)
+        obs_count = 0
+        for metric in METRICS:
+            if row.get(metric) not in (None, ""):
+                _number(row[metric], metric, line)
+                obs_count += 1
+        rows.append({"line": line, "name": name, "symbol": symbol, "opening": opening,
+                     "price": price, "observations": obs_count})
+    if not rows:
+        raise ValueError("CSV contains no data rows")
+
+    def key(row):
+        if row["symbol"]:
+            return ("symbol", row["symbol"].casefold(), row["opening"])
+        return ("name", " ".join(row["name"].casefold().split()), row["opening"])
+
+    from collections import Counter
+    counts = Counter(key(row) for row in rows)
+    within_file = [
+        {"csv_line": row["line"], "company_name": row["name"], "symbol": row["symbol"] or None,
+         "issue_open_date": row["opening"] or None,
+         "reason": "Duplicate identity candidate within uploaded file"}
+        for row in rows if counts[key(row)] > 1
+    ]
+    existing = db.query(IPO).all()
+    existing_keys = set()
+    for ipo in existing:
+        existing_keys.add(key({"name": ipo.company_name, "symbol": ipo.symbol or "",
+                               "opening": ipo.issue_open_date or ""}))
+    existing_matches = [
+        {"csv_line": row["line"], "company_name": row["name"], "symbol": row["symbol"] or None,
+         "issue_open_date": row["opening"] or None,
+         "reason": "Possible match to an existing IPO record; review before import"}
+        for row in rows if key(row) in existing_keys
+    ]
+    return {
+        "valid": True, "dry_run": True,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "file_bytes": len(raw), "row_count": len(rows),
+        "observation_count": sum(row["observations"] for row in rows),
+        "duplicate_candidates_within_file": within_file,
+        "possible_existing_record_matches": existing_matches,
+        "verification_status_on_import": "user_entered",
+        "writes_performed": False,
+        "notes": ["Duplicate candidates are warnings only; no rows are merged or discarded.",
+                  "A successful preview does not independently verify source data.",
+                  "retrieved_at is assigned by the server only during actual import."]
+    }
