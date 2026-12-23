@@ -125,7 +125,8 @@ def import_ipo_csv(db: Session, content: str, source_name: str, source_url: str 
         db.rollback()
         raise
 
-def preview_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None,\n                    content_sha256: str | None = None, file_bytes: int | None = None):
+def preview_ipo_csv(db: Session, content: str, source_name: str, source_url: str | None,
+                    content_sha256: str | None = None, file_bytes: int | None = None):
     """Validate and summarize a CSV import without writing to the database."""
     import hashlib
 
