@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ import hashlib
 from app.schemas import IPOEstimateRequest, IPOEstimateResponse
 from app.scoring import estimate_listing_scenario
 from app.database import Base, engine, get_db
-from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun, ImportBatch
+from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun, ImportBatch, SourceDocument, ObservationSourceDocument, SourceDocumentReview
 from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv, preview_ipo_csv
 from app.backtest import run_backtest
@@ -45,6 +45,16 @@ class ObservationCreate(BaseModel):
     source_url: str | None = None
     published_at: str | None = None
     verification_status: str = "user_entered"
+
+
+class DocumentReviewCreate(BaseModel):
+    reviewer_label: str = Field(min_length=2, max_length=120)
+    outcome: str = Field(pattern="^(accepted_as_evidence|rejected_as_evidence|needs_follow_up)$")
+    notes: str = Field(min_length=5, max_length=5000)
+
+class DocumentObservationLinkCreate(BaseModel):
+    page_reference: str = Field(min_length=1, max_length=120)
+    reviewer_note: str | None = Field(default=None, max_length=2000)
 
 class SourceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -153,6 +163,106 @@ def get_import_batch(batch_id: int, db: Session = Depends(get_db)):
         "verification_status": row.verification_status, "imported_at": row.imported_at.isoformat(),
     }
 
+
+
+@app.post("/api/v1/source-documents", status_code=201)
+async def archive_source_document(file: UploadFile = File(...), source_name: str = Form(...),
+                                  source_url: str | None = Form(default=None),
+                                  db: Session = Depends(get_db)):
+    """Archive a user-supplied PDF; upload does not authenticate its publisher."""
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=415, detail="Upload an RHP/DRHP .pdf file")
+    if not source_name.strip():
+        raise HTTPException(status_code=422, detail="source_name is required")
+    raw = await file.read(15_000_001)
+    if len(raw) > 15_000_000:
+        raise HTTPException(status_code=413, detail="PDF must be 15 MB or smaller")
+    if not raw.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="Uploaded file does not have a valid PDF signature")
+    row = SourceDocument(file_name=file.filename[:255], content_type="application/pdf",
+                         content_sha256=hashlib.sha256(raw).hexdigest(), file_bytes=len(raw),
+                         content=raw, source_name=source_name.strip(),
+                         source_url=source_url, verification_status="unverified")
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "file_name": row.file_name, "content_sha256": row.content_sha256,
+            "file_bytes": row.file_bytes, "source_name": row.source_name, "source_url": row.source_url,
+            "uploaded_at": row.uploaded_at.isoformat(), "verification_status": row.verification_status,
+            "download_url": f"/api/v1/source-documents/{row.id}/content"}
+
+@app.get("/api/v1/source-documents")
+def list_source_documents(db: Session = Depends(get_db)):
+    rows = db.query(SourceDocument).order_by(SourceDocument.id.desc()).limit(100).all()
+    return [{"id": r.id, "file_name": r.file_name, "content_sha256": r.content_sha256,
+             "file_bytes": r.file_bytes, "source_name": r.source_name, "source_url": r.source_url,
+             "uploaded_at": r.uploaded_at.isoformat(), "verification_status": r.verification_status}
+            for r in rows]
+
+@app.get("/api/v1/source-documents/{document_id}")
+def get_source_document(document_id: int, db: Session = Depends(get_db)):
+    row = db.get(SourceDocument, document_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Source document not found")
+    reviews = db.query(SourceDocumentReview).filter(
+        SourceDocumentReview.document_id == document_id
+    ).order_by(SourceDocumentReview.id.asc()).all()
+    links = db.query(ObservationSourceDocument).filter(
+        ObservationSourceDocument.document_id == document_id
+    ).order_by(ObservationSourceDocument.observation_id.asc()).all()
+    return {"id": row.id, "file_name": row.file_name, "content_sha256": row.content_sha256,
+            "file_bytes": row.file_bytes, "source_name": row.source_name, "source_url": row.source_url,
+            "uploaded_at": row.uploaded_at.isoformat(), "verification_status": row.verification_status,
+            "reviews": [{"id": x.id, "reviewer_label": x.reviewer_label, "outcome": x.outcome,
+                         "notes": x.notes, "reviewed_at": x.reviewed_at.isoformat()} for x in reviews],
+            "observation_links": [{"observation_id": x.observation_id, "page_reference": x.page_reference,
+                                   "reviewer_note": x.reviewer_note, "linked_at": x.linked_at.isoformat()}
+                                  for x in links]}
+
+@app.get("/api/v1/source-documents/{document_id}/content")
+def download_source_document(document_id: int, db: Session = Depends(get_db)):
+    row = db.get(SourceDocument, document_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Source document not found")
+    safe_name = row.file_name.replace('"', "")
+    return Response(content=row.content, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{safe_name}"',
+                             "X-Content-SHA256": row.content_sha256})
+
+@app.post("/api/v1/source-documents/{document_id}/reviews", status_code=201)
+def review_source_document(document_id: int, payload: DocumentReviewCreate,
+                           db: Session = Depends(get_db)):
+    row = db.get(SourceDocument, document_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Source document not found")
+    event = SourceDocumentReview(document_id=document_id, reviewer_label=payload.reviewer_label.strip(),
+                                 outcome=payload.outcome, notes=payload.notes.strip())
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return {"id": event.id, "document_id": document_id, "reviewer_label": event.reviewer_label,
+            "outcome": event.outcome, "reviewed_at": event.reviewed_at.isoformat(),
+            "warning": "Reviewer label is self-asserted; authentication and authorization are not implemented."}
+
+@app.post("/api/v1/source-documents/{document_id}/observations/{observation_id}", status_code=201)
+def link_document_to_observation(document_id: int, observation_id: int,
+                                 payload: DocumentObservationLinkCreate,
+                                 db: Session = Depends(get_db)):
+    if not db.get(SourceDocument, document_id):
+        raise HTTPException(status_code=404, detail="Source document not found")
+    if not db.get(Observation, observation_id):
+        raise HTTPException(status_code=404, detail="Observation not found")
+    existing = db.get(ObservationSourceDocument, (observation_id, document_id))
+    if existing:
+        raise HTTPException(status_code=409, detail="Document is already linked to this observation")
+    link = ObservationSourceDocument(observation_id=observation_id, document_id=document_id,
+                                     page_reference=payload.page_reference,
+                                     reviewer_note=payload.reviewer_note)
+    db.add(link)
+    db.commit()
+    return {"document_id": document_id, "observation_id": observation_id,
+            "page_reference": payload.page_reference, "link_status": "evidence_linked",
+            "warning": "Linking evidence does not independently verify the observation."}
 
 @app.post("/api/v1/documents/extract")
 async def extract_offer_document(file: UploadFile = File(...),
