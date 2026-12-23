@@ -13,7 +13,7 @@ from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, Backte
 from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv, preview_ipo_csv
 from app.backtest import run_backtest
-from app.document_extraction import extract_pdf_document
+from app.document_extraction import extract_pdf_document, OCRUnavailableError
 from app.point_in_time import build_point_in_time_dataset, run_chronological_backtest
 from app.source_registry import register_source, serialize_source
 from app.dataset_versions import create_dataset_snapshot, serialize_snapshot, get_snapshot
@@ -264,14 +264,17 @@ def link_document_to_observation(document_id: int, observation_id: int,
 
 @app.post("/api/v1/documents/extract")
 async def extract_offer_document(file: UploadFile = File(...),
-                                 source_url: str | None = Form(default=None)):
+                                 source_url: str | None = Form(default=None),
+                                 enable_ocr: bool = Form(default=False)):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Upload an RHP/DRHP .pdf file")
     raw = await file.read(15_000_001)
     if len(raw) > 15_000_000:
         raise HTTPException(status_code=413, detail="PDF must be 15 MB or smaller")
     try:
-        return extract_pdf_document(file.filename, raw, source_url)
+        return extract_pdf_document(file.filename, raw, source_url, enable_ocr=enable_ocr)
+    except OCRUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
