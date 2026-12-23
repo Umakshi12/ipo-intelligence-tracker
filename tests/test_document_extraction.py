@@ -76,3 +76,21 @@ def test_ocr_dependency_failure_is_explicit(monkeypatch):
     monkeypatch.setattr(extraction, "_ocr_page_text", unavailable)
     with pytest.raises(extraction.OCRUnavailableError, match="Tesseract"):
         extract_pdf_document("scan.pdf", valid_pdf_bytes(), enable_ocr=True)
+
+
+def test_api_reports_missing_ocr_runtime_as_service_unavailable(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+
+    def unavailable(*_args, **_kwargs):
+        raise extraction.OCRUnavailableError("Tesseract OCR is not installed")
+
+    monkeypatch.setattr(main_module, "extract_pdf_document", unavailable)
+    client = TestClient(main_module.app)
+    response = client.post(
+        "/api/v1/documents/extract",
+        data={"enable_ocr": "true"},
+        files={"file": ("scan.pdf", valid_pdf_bytes(), "application/pdf")},
+    )
+    assert response.status_code == 503
+    assert "Tesseract" in response.json()["detail"]
