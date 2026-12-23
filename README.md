@@ -39,6 +39,7 @@ python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 API: http://127.0.0.1:8000  
@@ -62,9 +63,11 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 - PDF offer-document extraction: [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md).
 - Official source review and adapter rules: [Source Adapter Plan](docs/SOURCE_ADAPTERS.md).
 
-## RHP / DRHP extraction
+## RHP / DRHP extraction and archive
 
-Upload a PDF to `POST /api/v1/documents/extract` using multipart field `file` and optional `source_url`. The endpoint extracts embedded text page by page and highlights possible financial lines. Candidates remain **unverified** and **must be reviewed** for metric, reporting period, standalone/consolidated basis and units. Scanned PDFs need OCR/manual review; OCR is not yet implemented. Original PDF bytes are not retained.
+Archive a user-supplied PDF using `POST /api/v1/source-documents` with multipart fields `file`, `source_name` and optional `source_url`. Original bytes are retained in the database (15 MB maximum), with SHA-256 and upload metadata. Retrieve metadata and evidence links with `GET /api/v1/source-documents/{id}`, or download the original from `/api/v1/source-documents/{id}/content`. Link evidence to an observation using `POST /api/v1/source-documents/{document_id}/observations/{observation_id}` and append a review event using `POST /api/v1/source-documents/{document_id}/reviews`. Reviewer labels are currently self-asserted, not authenticated. A hash proves byte integrity only, not publisher authenticity.
+
+The separate `POST /api/v1/documents/extract` endpoint extracts embedded PDF text page by page and highlights possible financial lines. Candidates remain **unverified** and require human review for metric, reporting period, standalone/consolidated basis and units. Scanned PDFs need OCR/manual review; OCR and table extraction are not yet implemented.
 
 ## Point-in-time dataset and backtest
 
@@ -91,9 +94,13 @@ The baseline is a hand-weighted heuristic, **not a trained or validated machine-
 
 See [Model Specification](docs/MODEL.md) and [Validation Plan](docs/VALIDATION.md).
 
+## Database migrations
+
+The API no longer creates tables implicitly at startup. Run `alembic upgrade head` after configuring `DATABASE_URL` and before starting the API. The initial baseline safely creates missing tables for both new databases and legacy databases previously initialized with SQLAlchemy `create_all()`. It does not automatically repair column-level schema drift. Back up existing databases before migrating. See [Database Migration Guide](docs/DATABASE_MIGRATIONS.md).
+
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, authenticated reviewer permissions, formal migrations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, authenticated reviewer permissions, formal migrations (Alembic baseline added; subsequent schema revisions and deployment migration procedure remain), trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
