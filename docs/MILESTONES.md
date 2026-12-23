@@ -8,7 +8,7 @@ Status legend: **Done** = implemented and covered by tests where applicable; **P
 | M1 | FastAPI API and input validation | Done | app/main.py, Pydantic schemas |
 | M2 | Transparent heuristic baseline | Partial | app/scoring.py; experimental and not validated |
 | M3 | React + Vite dashboard foundation | Done | frontend/src |
-| M4 | Backend tests and CI configuration | Done | GitHub Actions run #111 succeeded on commit 8d12275; source-document archive API and evidence-link tests passed. Alembic initialization is now part of CI and awaits its run. |
+| M4 | Backend tests and CI configuration | Done | GitHub Actions run #127 succeeded on commit 5803dcb; Alembic baseline initialization, backend tests and frontend production build passed. |
 | M5 | IPO persistence, observations and CSV import | Partial | SQLAlchemy models; atomic validated CSV import, server-stamped observation provenance, read-only CSV preview, transactional import manifests with file SHA-256/source metadata/created record IDs; persistent source PDF archive and evidence links; Alembic baseline and explicit upgrade workflow added; column-drift repair and future reviewed revisions remain |
 | M6 | RHP/DRHP PDF extraction | Partial | page text and candidate extraction; original PDF archive with SHA-256, metadata, download, observation-page evidence links and append-only review events; no OCR/table extraction or authenticated review UI |
 | M7 | Source governance and exchange adapters | Partial / blocked for automation | Source registry and pending-review workflow implemented; automated NSE/BSE adapters remain blocked pending documented access and rights |
