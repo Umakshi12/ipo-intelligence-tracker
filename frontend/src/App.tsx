@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DocumentWorkspace from "./DocumentWorkspace";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 
@@ -77,6 +78,7 @@ export default function App() {
           <ul className="limitations">{result.limitations.map(x=><li key={x}>{x}</li>)}</ul></>}
       </aside>
     </section>
+    <DocumentWorkspace />
     <footer>IPO INTELLIGENCE TRACKER <span>EDUCATIONAL RESEARCH TOOL · NOT INVESTMENT ADVICE</span></footer>
   </main>;
 }
