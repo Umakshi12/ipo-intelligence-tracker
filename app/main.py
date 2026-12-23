@@ -17,6 +17,7 @@ from app.point_in_time import build_point_in_time_dataset, run_chronological_bac
 from app.source_registry import register_source, serialize_source
 from app.dataset_versions import create_dataset_snapshot, serialize_snapshot, get_snapshot
 from app.rolling_backtest import run_rolling_backtest
+from app.data_quality import build_data_quality_report
 
 Base.metadata.create_all(bind=engine)
 
@@ -126,6 +127,11 @@ async def extract_offer_document(file: UploadFile = File(...),
 def backtest_summary(db: Session = Depends(get_db)):
     return run_backtest(db)
 
+
+@app.get("/api/v1/dataset/quality")
+def dataset_quality_report(db: Session = Depends(get_db)):
+    """Return read-only quality diagnostics for stored historical IPO data."""
+    return build_data_quality_report(db)
 
 @app.get("/api/v1/dataset/point-in-time")
 def point_in_time_dataset(db: Session = Depends(get_db)):
