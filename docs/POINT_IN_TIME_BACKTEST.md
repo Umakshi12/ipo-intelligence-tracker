@@ -6,19 +6,29 @@
 - `GET /api/v1/backtest/point-in-time?train_fraction=0.7`: chronological holdout against a training-period median-return baseline.
 - `POST /api/v1/datasets/snapshots`: stores an immutable JSON snapshot and SHA-256 content hash.
 - `GET /api/v1/datasets/snapshots`: lists the latest 100 snapshot manifests.
-- `GET /api/v1/datasets/snapshots/{id}`: retrieves the exact stored dataset payload.
+- `GET /api/v1/datasets/snapshots/{id}`: retrieves the exact stored dataset payload and checks its hash.
 - `POST /api/v1/backtest/rolling?min_train_size=3`: runs an expanding-window median baseline against a new snapshot.
 - `GET /api/v1/backtest/runs`: lists stored backtest manifests and results.
 
-## Prediction cutoff
+## Prediction cutoff and leakage controls
 
-The current cutoff is the IPO issue-open date at 00:00 UTC. A feature observation is eligible only if its metric is allowlisted, its verification status is `official`, `licensed` or `user_entered`, it has a parseable `published_at` no later than cutoff, and its server-recorded `retrieved_at` is also no later than cutoff. Unverified observations and records without publication timestamps are excluded.
+The current cutoff is the IPO issue-open date at 00:00 UTC. A feature observation is eligible only if:
 
-Requiring both timestamps prevents a file uploaded today from being silently treated as information available before an IPO opened. Do not fabricate or backdate retrieval timestamps. The selected observation for each metric is deterministic: latest publication timestamp, then latest retrieval timestamp, then highest observation ID.
+1. Its metric is in the explicit feature allowlist.
+2. Its verification status is `official`, `licensed` or `user_entered`.
+3. Its publication timestamp is parseable and timezone-aware.
+4. Its publication timestamp is no later than cutoff.
+5. Its server-recorded retrieval timestamp is also no later than cutoff.
+
+Missing or timezone-free publication timestamps are excluded. This matters because an ambiguous timestamp cannot establish when the information became public. A file uploaded today cannot be silently treated as information available before an IPO opened. Do not fabricate or backdate retrieval timestamps.
+
+Feature names match the CSV/API schema, including `debt_to_equity` and `pe_premium_vs_peers_pct`. The selected observation for each metric is deterministic: latest publication timestamp, then latest retrieval timestamp, then highest observation ID.
 
 ## Dataset versioning
 
-A snapshot serializes the point-in-time dataset with canonical JSON ordering and stores a SHA-256 digest, schema version, row count and creation timestamp. Snapshots are append-only through the API: there is no update or delete route. Re-running an unchanged dataset yields the same content hash, while each snapshot retains its own ID and creation time. This is an application-level immutable record, not tamper-proof storage; production deployment should add database permissions, backups and external hash anchoring.
+A snapshot serializes the point-in-time dataset with canonical JSON ordering and stores a SHA-256 digest, schema version, row count and creation timestamp. Retrieving a snapshot recalculates the digest and reports whether the stored payload matches it. Snapshots are append-only through the API: there is no update or delete route. Re-running an unchanged dataset yields the same content hash, while each snapshot retains its own ID and creation time.
+
+This is an application-level integrity check, not tamper-proof storage. Production deployment should add database permissions, backups and external hash anchoring.
 
 ## Expanding-window evaluation
 
@@ -41,4 +51,4 @@ Register candidate sources in the source registry, preserve terms and permitted-
 
 ## Test
 
-Run `pytest`. Tests cover late-observation exclusion, source registry pending-review behavior, deterministic snapshot hashes, snapshot retrieval and rolling-backtest parameter validation.
+Run `pytest`. Tests cover late-observation exclusion, schema-aligned feature names, timezone-free timestamp exclusion, source registry pending-review behavior, deterministic snapshot hashes, snapshot retrieval and rolling-backtest parameter validation.
