@@ -58,7 +58,8 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
 - IPO records and observations are stored in SQLite by default.
 - CSV import template: `data/templates/ipo_import_template.csv`.
-- Read-only CSV dry-run preview at `POST /api/v1/import/csv/preview`, with SHA-256, row/observation counts and duplicate candidates before commit.\n- Transactional CSV import audit manifests with file hash, source details, server import time and created IPO/observation IDs (`GET /api/v1/import/batches`).
+- Read-only CSV dry-run preview at `POST /api/v1/import/csv/preview`, with SHA-256, row/observation counts and duplicate candidates before commit.
+- Transactional CSV import audit manifests with file hash, source details, server import time and created IPO/observation IDs (`GET /api/v1/import/batches`).
 - CSV import validates the whole file before one atomic transaction, supports timezone-aware `published_at`, and always server-stamps `retrieved_at`. Preview first with `POST /api/v1/import/csv/preview`; see [Data Import Guide](docs/DATA_IMPORT.md).
 - PDF offer-document extraction: [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md).
 - Official source review and adapter rules: [Source Adapter Plan](docs/SOURCE_ADAPTERS.md).
@@ -100,7 +101,7 @@ The API no longer creates tables implicitly at startup. Run `alembic upgrade hea
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, authenticated reviewer permissions, formal migrations (Alembic baseline added; subsequent schema revisions and deployment migration procedure remain), trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, authenticated reviewer permissions, future reviewed schema revisions and production migration operations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
