@@ -8,9 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.models import IPO, Observation
 
-# Only these pre-listing metrics are eligible as model features. GMP is deliberately
-# excluded. Values are selected only when both publication and retrieval timestamps
-# are on/before the issue-open cutoff.
+# Only pre-listing metrics used by the current API/import schema are eligible.
+# GMP is deliberately excluded. Keep these names aligned with CSV/API metrics.
 FEATURE_METRICS = {
     "qib_subscription",
     "nii_subscription",
@@ -23,8 +22,8 @@ FEATURE_METRICS = {
     "net_worth",
     "revenue_growth_pct",
     "pat_margin_pct",
-    "debt_equity",
-    "relative_pe",
+    "debt_to_equity",
+    "pe_premium_vs_peers_pct",
 }
 
 
@@ -42,9 +41,11 @@ def _parse_timestamp(value: str | None):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed
+        # A naive timestamp has no defensible timezone and cannot establish
+        # when the information became public.
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
     except (TypeError, ValueError):
         return None
 
@@ -80,7 +81,9 @@ def build_point_in_time_dataset(db: Session) -> dict[str, Any]:
             retrieved = obs.retrieved_at
             if retrieved.tzinfo is None:
                 retrieved = retrieved.replace(tzinfo=timezone.utc)
-            # Missing publication time is not sufficient evidence of point-in-time availability.
+            else:
+                retrieved = retrieved.astimezone(timezone.utc)
+            # Missing or timezone-free publication time is not point-in-time evidence.
             if not published or published > cutoff or retrieved > cutoff:
                 continue
             eligible.append((published, retrieved, obs.id, obs))
@@ -115,7 +118,7 @@ def build_point_in_time_dataset(db: Session) -> dict[str, Any]:
 
     records.sort(key=lambda row: (row["issue_open_date"], row["ipo_id"]))
     return {
-        "as_of_rule": "Only observations published_at AND retrieved_at on/before issue_open_date are eligible.",
+        "as_of_rule": "Only timezone-aware observations published_at AND retrieved_at on/before issue_open_date are eligible.",
         "feature_allowlist": sorted(FEATURE_METRICS),
         "excluded_gmp": True,
         "record_count": len(records),
