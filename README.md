@@ -11,7 +11,7 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - React + Vite manual-input scenario dashboard.
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
 - RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
-- Point-in-time dataset endpoint with an explicit feature allowlist, timezone-aware publication/retrieval cutoff checks and per-feature provenance.
+- Point-in-time dataset endpoint with an explicit feature allowlist, timezone-aware publication/retrieval cutoff checks, retrieval-after-publication chronology validation and per-feature provenance.
 - Chronological holdout and expanding-window walk-forward benchmarks using a training-period median-return baseline; not an ML model.
 - Source governance registry that records terms, access method and pending-review status without enabling scraping.
 - Immutable-in-app dataset snapshots with canonical JSON and SHA-256 content hashes, plus stored backtest manifests.
