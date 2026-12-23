@@ -5,10 +5,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.orm import Session
 import json
+import hashlib
 from app.schemas import IPOEstimateRequest, IPOEstimateResponse
 from app.scoring import estimate_listing_scenario
 from app.database import Base, engine, get_db
-from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun
+from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun, ImportBatch
 from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv, preview_ipo_csv
 from app.backtest import run_backtest
@@ -117,12 +118,39 @@ async def import_csv(file: UploadFile = File(...), source_name: str = Form(...),
     if len(raw) > 2_000_000:
         raise HTTPException(status_code=413, detail="CSV must be 2 MB or smaller")
     try:
-        ids = import_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url)
+        result = import_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url,\n                                file.filename, hashlib.sha256(raw).hexdigest(), len(raw))
     except (UnicodeDecodeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     return {"imported_count": len(ids), "ipo_ids": ids,
             "verification_status": "user_entered",
             "note": "Imported values are not independently verified."}
+
+
+@app.get("/api/v1/import/batches")
+def list_import_batches(db: Session = Depends(get_db)):
+    rows = db.query(ImportBatch).order_by(ImportBatch.id.desc()).limit(100).all()
+    return [{
+        "id": row.id, "file_name": row.file_name, "content_sha256": row.content_sha256,
+        "file_bytes": row.file_bytes, "source_name": row.source_name, "source_url": row.source_url,
+        "row_count": row.row_count, "observation_count": row.observation_count,
+        "verification_status": row.verification_status, "imported_at": row.imported_at.isoformat(),
+    } for row in rows]
+
+
+@app.get("/api/v1/import/batches/{batch_id}")
+def get_import_batch(batch_id: int, db: Session = Depends(get_db)):
+    row = db.get(ImportBatch, batch_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Import batch not found")
+    return {
+        "id": row.id, "file_name": row.file_name, "content_sha256": row.content_sha256,
+        "file_bytes": row.file_bytes, "source_name": row.source_name, "source_url": row.source_url,
+        "row_count": row.row_count, "observation_count": row.observation_count,
+        "imported_ipo_ids": json.loads(row.imported_ipo_ids_json),
+        "imported_observation_ids": json.loads(row.imported_observation_ids_json),
+        "verification_status": row.verification_status, "imported_at": row.imported_at.isoformat(),
+    }
+
 
 @app.post("/api/v1/documents/extract")
 async def extract_offer_document(file: UploadFile = File(...),
