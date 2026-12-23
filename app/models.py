@@ -90,3 +90,39 @@ class ImportBatch(Base):
     imported_observation_ids_json: Mapped[str] = mapped_column(Text)
     verification_status: Mapped[str] = mapped_column(String(30), default="user_entered")
     imported_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class SourceDocument(Base):
+    """Original uploaded source PDF, retained as bytes with provenance metadata."""
+    __tablename__ = "source_documents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_name: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100), default="application/pdf")
+    content_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    file_bytes: Mapped[int] = mapped_column(Integer)
+    content: Mapped[bytes] = mapped_column(__import__("sqlalchemy").LargeBinary)
+    source_name: Mapped[str] = mapped_column(String(160))
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    verification_status: Mapped[str] = mapped_column(String(30), default="unverified")
+
+
+class ObservationSourceDocument(Base):
+    """Evidence link from an observation to a source document and page reference."""
+    __tablename__ = "observation_source_documents"
+    observation_id: Mapped[int] = mapped_column(ForeignKey("observations.id"), primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("source_documents.id"), primary_key=True)
+    page_reference: Mapped[str] = mapped_column(String(120), default="")
+    reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    linked_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class SourceDocumentReview(Base):
+    """Append-only human review assertion; reviewer identity is not authenticated yet."""
+    __tablename__ = "source_document_reviews"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("source_documents.id"), index=True)
+    reviewer_label: Mapped[str] = mapped_column(String(120))
+    outcome: Mapped[str] = mapped_column(String(40))
+    notes: Mapped[str] = mapped_column(Text)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
