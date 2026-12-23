@@ -17,6 +17,17 @@ Optional `published_at` is an ISO-8601 timestamp with timezone, for example `202
 
 A sample file is available at `data/templates/ipo_import_template.csv`. The sample row is fictional and must not be treated as market data.
 
+## Read-only import preview
+
+Before committing an upload, call `POST /api/v1/import/csv/preview` with the same multipart fields (`file`, `source_name`, optional `source_url`) as the import endpoint. The preview validates the complete CSV and returns:
+
+- SHA-256 of the exact UTF-8 CSV content and file byte count.
+- IPO row count and count of non-empty observation cells.
+- Duplicate identity candidates inside the file and possible matches against existing IPO records. Identity uses normalized symbol plus issue-open date when a symbol exists, otherwise normalized company name plus issue-open date.
+- `dry_run: true` and `writes_performed: false` as explicit no-write indicators.
+
+The preview does not reserve records, mutate the database, verify source accuracy or guarantee the later import will succeed if the database changes. Duplicate candidates are warnings only. Review them against primary evidence; the preview never merges or discards records. SHA-256 identifies the uploaded bytes but does not prove who published them or when.
+
 ## Validation and transaction behavior
 
 - The full file is validated before any database writes.
@@ -35,6 +46,7 @@ The point-in-time dataset requires both `published_at` and server-recorded `retr
 
 ## API examples
 
+- `POST /api/v1/import/csv/preview`: validate and inspect a CSV without database writes.
 - `GET /api/v1/ipos`: list stored IPOs.
 - `POST /api/v1/ipos`: create an IPO record.
 - `GET /api/v1/ipos/{id}/observations`: view values and provenance.
