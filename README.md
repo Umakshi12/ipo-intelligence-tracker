@@ -11,7 +11,7 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - React + Vite manual-input scenario dashboard.
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
 - RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
-- Point-in-time dataset endpoint with an explicit feature allowlist, publication/retrieval cutoff checks and per-feature provenance.
+- Point-in-time dataset endpoint with an explicit feature allowlist, timezone-aware publication/retrieval cutoff checks and per-feature provenance.
 - Chronological holdout and expanding-window walk-forward benchmarks using a training-period median-return baseline; not an ML model.
 - Source governance registry that records terms, access method and pending-review status without enabling scraping.
 - Immutable-in-app dataset snapshots with canonical JSON and SHA-256 content hashes, plus stored backtest manifests.
@@ -57,10 +57,8 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 - IPO records and observations are stored in SQLite by default.
 - CSV import template: `data/templates/ipo_import_template.csv`.
 - CSV import validates the whole file before one atomic transaction, supports timezone-aware `published_at`, and always server-stamps `retrieved_at`; see [Data Import Guide](docs/DATA_IMPORT.md).
-- CSV/API instructions: [Data Import Guide](docs/DATA_IMPORT.md).
 - PDF offer-document extraction: [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md).
 - Official source review and adapter rules: [Source Adapter Plan](docs/SOURCE_ADAPTERS.md).
-- Current historical summary is descriptive only. It is not a predictive backtest.
 
 ## RHP / DRHP extraction
 
@@ -73,8 +71,8 @@ Upload a PDF to `POST /api/v1/documents/extract` using multipart field `file` an
 - `POST /api/v1/datasets/snapshots` creates a versioned dataset snapshot; list and retrieve snapshots with `GET /api/v1/datasets/snapshots` and `GET /api/v1/datasets/snapshots/{id}`.
 - `POST /api/v1/backtest/rolling?min_train_size=3` runs an expanding-window walk-forward baseline; `GET /api/v1/backtest/runs` lists stored run manifests.
 - `POST /api/v1/sources` registers a candidate data source; all new entries remain `pending_review`. `GET /api/v1/sources` lists the registry.
-- Features are admitted only when both their publication and retrieval timestamps are on/before the IPO issue-open cutoff. Late or un-timestamped observations are excluded to reduce look-ahead leakage.
-- The baseline is not a trained model and may return `insufficient_data`. Do not backdate historical observations or treat a small sample as evidence of predictive edge.
+- Features are admitted only when both timezone-aware publication and retrieval timestamps are on/before the IPO issue-open cutoff. Late, ambiguous or un-timestamped observations are excluded.
+- Feature names are aligned with the CSV/API import schema. The baseline is not a trained model and may return `insufficient_data`.
 
 See [Point-in-Time Backtest Guide](docs/POINT_IN_TIME_BACKTEST.md).
 
