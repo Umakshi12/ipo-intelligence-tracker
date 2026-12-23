@@ -8,7 +8,7 @@ import json
 import hashlib
 from app.schemas import IPOEstimateRequest, IPOEstimateResponse
 from app.scoring import estimate_listing_scenario
-from app.database import Base, engine, get_db
+from app.database import get_db
 from app.models import IPO, Observation, SourceRegistry, DatasetSnapshot, BacktestRun, ImportBatch, SourceDocument, ObservationSourceDocument, SourceDocumentReview
 from app.data_service import create_ipo, add_observation, serialize_ipo
 from app.import_service import import_ipo_csv, preview_ipo_csv
@@ -19,8 +19,6 @@ from app.source_registry import register_source, serialize_source
 from app.dataset_versions import create_dataset_snapshot, serialize_snapshot, get_snapshot
 from app.rolling_backtest import run_rolling_backtest
 from app.data_quality import build_data_quality_report
-
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="IPO Intelligence Tracker API", version="0.3.0",
               description="IPO research and experimental listing scenarios. Not actual GMP.")
