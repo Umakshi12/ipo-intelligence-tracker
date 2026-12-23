@@ -10,7 +10,7 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - SQLite persistence by default, configurable with `DATABASE_URL`.
 - React + Vite manual-input scenario dashboard.
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
-- RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
+- RHP/DRHP PDF text extraction plus persistent source-document archive (original PDF bytes, SHA-256, source metadata and retrieval timestamp). Evidence can be linked to observations with page references and append-only review notes.
 - Read-only historical dataset quality report at `GET /api/v1/dataset/quality`, including duplicate issuer groups, missing-field rates and observation provenance completeness.
 - Point-in-time dataset endpoint with an explicit feature allowlist, timezone-aware publication/retrieval cutoff checks, retrieval-after-publication chronology validation and per-feature provenance.
 - Chronological holdout and expanding-window walk-forward benchmarks using a training-period median-return baseline; not an ML model.
@@ -93,7 +93,7 @@ See [Model Specification](docs/MODEL.md) and [Validation Plan](docs/VALIDATION.m
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, authenticated reviewer permissions, formal migrations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
