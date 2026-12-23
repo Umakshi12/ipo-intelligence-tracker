@@ -7,3 +7,6 @@ sqlalchemy>=2.0,<3.0
 python-multipart>=0.0.9,<1.0
 pypdf>=5.0,<7.0
 alembic>=1.13,<2.0
+pymupdf>=1.24,<2.0
+pytesseract>=0.3.13,<1.0
+Pillow>=10,<13
