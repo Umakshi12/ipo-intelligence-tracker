@@ -145,7 +145,7 @@ export default function DocumentWorkspace() {
           {extraction.financial_candidates.length === 0 ? <div className="document-empty">No candidate lines found. Review the original PDF manually.</div> :
             <div className="candidate-list">{extraction.financial_candidates.map((item, index) =>
               <article className="candidate" key={index}>
-                <div><strong>{item.metric.replaceAll("_", " ")}</strong><span>Page {item.page} · line {item.line_number}</span></div>
+                <div><strong>{item.metric.split("_").join(" ")}</strong><span>Page {item.page} · line {item.line_number}</span></div>
                 <p>{item.raw_line}</p>
                 <small>Numbers: {item.numeric_candidates.join(", ")} · {item.extraction_method} · {item.review_status}</small>
               </article>
