@@ -68,7 +68,7 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
 Archive a user-supplied PDF using `POST /api/v1/source-documents` with multipart fields `file`, `source_name` and optional `source_url`. Original bytes are retained in the database (15 MB maximum), with SHA-256 and upload metadata. Retrieve metadata and evidence links with `GET /api/v1/source-documents/{id}`, or download the original from `/api/v1/source-documents/{id}/content`. Link evidence to an observation using `POST /api/v1/source-documents/{document_id}/observations/{observation_id}` and append a review event using `POST /api/v1/source-documents/{document_id}/reviews`. Reviewer labels are currently self-asserted, not authenticated. A hash proves byte integrity only, not publisher authenticity.
 
-The separate `POST /api/v1/documents/extract` endpoint extracts embedded PDF text page by page and can optionally OCR scanned pages by setting multipart `enable_ocr=true`. OCR is off by default, limited to 20 pages per request and requires the Tesseract system executable in addition to the Python dependencies. Financial candidates include page, line and extraction-method provenance but remain **unverified**. This is not table reconstruction: a reviewer must confirm metric, period, statement basis, units and signs. See the [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md) for setup and limits.
+The dashboard now includes a source-document workspace to extract candidates, archive PDFs, browse archived files and append evidence-review events. The separate `POST /api/v1/documents/extract` endpoint extracts embedded PDF text page by page and can optionally OCR scanned pages by setting multipart `enable_ocr=true`. OCR is off by default, limited to 20 pages per request and requires the Tesseract system executable in addition to the Python dependencies. Financial candidates include page, line and extraction-method provenance but remain **unverified**. This is not table reconstruction: a reviewer must confirm metric, period, statement basis, units and signs. Review labels in the current UI are self-asserted; authentication and authorization are not implemented. See the [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md) for setup and limits.
 
 ## Point-in-time dataset and backtest
 
@@ -101,7 +101,7 @@ The API no longer creates tables implicitly at startup. Run `alembic upgrade hea
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. Table-aware financial extraction, authenticated reviewer permissions and reviewer UI, future reviewed schema revisions and production migration operations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. Table-aware financial extraction, authenticated reviewer permissions, future reviewed schema revisions and production migration operations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
