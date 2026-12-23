@@ -73,3 +73,20 @@ class BacktestRun(Base):
     config_json: Mapped[str] = mapped_column(Text)
     results_json: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class ImportBatch(Base):
+    """Append-only manifest for one CSV ingestion transaction."""
+    __tablename__ = "import_batches"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_name: Mapped[str] = mapped_column(String(255))
+    content_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    file_bytes: Mapped[int] = mapped_column(Integer)
+    source_name: Mapped[str] = mapped_column(String(160))
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    row_count: Mapped[int] = mapped_column(Integer)
+    observation_count: Mapped[int] = mapped_column(Integer)
+    imported_ipo_ids_json: Mapped[str] = mapped_column(Text)
+    imported_observation_ids_json: Mapped[str] = mapped_column(Text)
+    verification_status: Mapped[str] = mapped_column(String(30), default="user_entered")
+    imported_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
