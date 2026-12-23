@@ -19,13 +19,13 @@ Every response is marked `unverified`; every candidate is marked `needs_human_ve
 
 Only after review should a value be entered as a separately sourced observation. Preserve the source URL, retrieval time and document SHA-256 hash. Do not silently convert ambiguous units.
 
-## Known limitations
+## Persistent source-document archive\n\nUpload an original PDF to `POST /api/v1/source-documents` with multipart fields `file`, `source_name`, and optional `source_url`. The endpoint stores the original bytes in the database (maximum 15 MB), computes SHA-256 over the exact uploaded bytes and records filename, size, source label, URL and server upload time. Use `GET /api/v1/source-documents` to list metadata, `GET /api/v1/source-documents/{id}` for detail/review/evidence links, and `GET /api/v1/source-documents/{id}/content` to retrieve the original bytes. The hash is an integrity fingerprint, not proof of publisher identity or authenticity.\n\nLink a document to an existing observation with `POST /api/v1/source-documents/{document_id}/observations/{observation_id}`. Include a page reference and optional reviewer note. Review events are appended through `POST /api/v1/source-documents/{document_id}/reviews`; allowed outcomes are `accepted_as_evidence`, `rejected_as_evidence`, and `needs_follow_up`. These events do not change the observation verification status. Reviewer labels are self-asserted because login, role checks and authorization are not yet implemented. Do not treat these review records as secure approvals.\n\nOriginal PDFs are stored as database binary data, not an external object store. Backups, retention/deletion policy, malware scanning, encryption-at-rest configuration and formal migrations remain deployment responsibilities. Upload only documents you are permitted to retain.\n\n## Known limitations
 
 - Scanned PDFs and image-only pages return little or no text; OCR is not included.
 - Tables may have broken reading order or merged columns.
 - Multiple financial periods on one line may create multiple numeric candidates.
 - A candidate is a review aid, not an extracted/verified financial fact.
-- Uploaded PDF bytes are processed in memory; this endpoint does not retain the original PDF file.
+- The extraction endpoint itself processes bytes in memory; use the separate source-document archive endpoint when retention is intended.
 
 ## Next production gates
 
