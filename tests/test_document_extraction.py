@@ -52,16 +52,20 @@ def test_opt_in_ocr_extracts_candidates_with_page_and_line_provenance(monkeypatc
 
 
 def test_ocr_is_not_run_when_text_layer_exists(monkeypatch):
-    writer = PdfWriter()
-    page = writer.add_blank_page(width=300, height=300)
-    page.insert_text((20, 30), "Revenue from operations 1,234")
-    output = BytesIO()
-    writer.write(output)
+    class FakePage:
+        def extract_text(self):
+            return "Revenue from operations 1,234"
+
+    class FakeReader:
+        is_encrypted = False
+        pages = [FakePage()]
+
+    monkeypatch.setattr(extraction, "PdfReader", lambda *_args, **_kwargs: FakeReader())
     monkeypatch.setattr(
         extraction, "_ocr_page_text",
         lambda *_args: pytest.fail("OCR should not run on a page with text"),
     )
-    result = extract_pdf_document("text.pdf", output.getvalue(), enable_ocr=True)
+    result = extract_pdf_document("text.pdf", valid_pdf_bytes(), enable_ocr=True)
     assert result["ocr_pages_processed"] == 0
     assert result["extraction_method"] == "pypdf_text_layer_no_ocr"
 
