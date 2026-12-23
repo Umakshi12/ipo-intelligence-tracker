@@ -41,9 +41,9 @@ def _ocr_page_text(content: bytes, page_index: int) -> str:
             page = document.load_page(page_index)
             pixmap = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
             image = Image.open(io.BytesIO(pixmap.tobytes("png")))
-            return pytesseract.image_to_string(image, config="--psm 6")[:MAX_PAGE_TEXT_CHARS]
+            return pytesseract.image_to_string(image, config="--psm 6", timeout=15)[:MAX_PAGE_TEXT_CHARS]
     except Exception as exc:
-        if exc.__class__.__name__ in {"TesseractNotFoundError", "TesseractError"}:
+        if exc.__class__.__name__ in {"TesseractNotFoundError", "TesseractError", "RuntimeError"}:
             raise OCRUnavailableError(
                 "Tesseract OCR is not installed or could not process this page. Install the Tesseract system package."
             ) from exc
