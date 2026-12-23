@@ -64,8 +64,8 @@ def test_csv_import_rejects_unknown_columns_and_timezone_free_timestamp():
 
 def test_csv_import_creates_auditable_batch_manifest():
     csv_body = (
-        "company_name,issue_price,qib_subscription,published_at\\n"
-        "Manifest Fixture IPO,100,4.2,2024-01-02T10:00:00+05:30\\n"
+        "company_name,issue_price,qib_subscription,published_at\n"
+        "Manifest Fixture IPO,100,4.2,2024-01-02T10:00:00+05:30\n"
     )
     response = client.post(
         "/api/v1/import/csv",
