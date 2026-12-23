@@ -10,7 +10,7 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - SQLite persistence by default, configurable with `DATABASE_URL`.
 - React + Vite manual-input scenario dashboard.
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
-- RHP/DRHP PDF text extraction plus persistent source-document archive (original PDF bytes, SHA-256, source metadata and retrieval timestamp). Evidence can be linked to observations with page references and append-only review notes.
+- RHP/DRHP PDF text extraction plus opt-in, bounded Tesseract OCR for scanned pages, with page/line-level candidate provenance. Persistent source-document archive stores original PDF bytes, SHA-256, source metadata and retrieval timestamp; evidence can be linked to observations with page references and append-only review notes.
 - Read-only historical dataset quality report at `GET /api/v1/dataset/quality`, including duplicate issuer groups, missing-field rates and observation provenance completeness.
 - Point-in-time dataset endpoint with an explicit feature allowlist, timezone-aware publication/retrieval cutoff checks, retrieval-after-publication chronology validation and per-feature provenance.
 - Chronological holdout and expanding-window walk-forward benchmarks using a training-period median-return baseline; not an ML model.
@@ -68,7 +68,7 @@ Open the Vite URL shown in the terminal (normally http://localhost:5173).
 
 Archive a user-supplied PDF using `POST /api/v1/source-documents` with multipart fields `file`, `source_name` and optional `source_url`. Original bytes are retained in the database (15 MB maximum), with SHA-256 and upload metadata. Retrieve metadata and evidence links with `GET /api/v1/source-documents/{id}`, or download the original from `/api/v1/source-documents/{id}/content`. Link evidence to an observation using `POST /api/v1/source-documents/{document_id}/observations/{observation_id}` and append a review event using `POST /api/v1/source-documents/{document_id}/reviews`. Reviewer labels are currently self-asserted, not authenticated. A hash proves byte integrity only, not publisher authenticity.
 
-The separate `POST /api/v1/documents/extract` endpoint extracts embedded PDF text page by page and highlights possible financial lines. Candidates remain **unverified** and require human review for metric, reporting period, standalone/consolidated basis and units. Scanned PDFs need OCR/manual review; OCR and table extraction are not yet implemented.
+The separate `POST /api/v1/documents/extract` endpoint extracts embedded PDF text page by page and can optionally OCR scanned pages by setting multipart `enable_ocr=true`. OCR is off by default, limited to 20 pages per request and requires the Tesseract system executable in addition to the Python dependencies. Financial candidates include page, line and extraction-method provenance but remain **unverified**. This is not table reconstruction: a reviewer must confirm metric, period, statement basis, units and signs. See the [RHP / DRHP Extraction Guide](docs/RHP_EXTRACTION.md) for setup and limits.
 
 ## Point-in-time dataset and backtest
 
@@ -101,7 +101,7 @@ The API no longer creates tables implicitly at startup. Run `alembic upgrade hea
 
 ## Development status
 
-See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. OCR/table-aware extraction, authenticated reviewer permissions, future reviewed schema revisions and production migration operations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
+See [Milestones](docs/MILESTONES.md). Automated exchange ingestion remains blocked pending source-rights review. Table-aware financial extraction, authenticated reviewer permissions and reviewer UI, future reviewed schema revisions and production migration operations, trained feature models, external hash anchoring, watchlists/alerts and production deployment remain incomplete.
 
 ## Disclaimer
 
