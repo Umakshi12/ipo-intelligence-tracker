@@ -7,9 +7,9 @@ from pypdf import PdfReader
 
 MAX_PDF_BYTES = 15_000_000
 MAX_PAGES = 500
+MAX_OCR_PAGES = 20
+MAX_PAGE_TEXT_CHARS = 20_000
 
-# Candidate values are intentionally not written into financial observations.
-# A reviewer must confirm metric, period, unit, and source context first.
 LABELS = {
     "revenue": ("revenue", "revenue from operations", "total income"),
     "profit_after_tax": ("profit for the year", "profit after tax", "profit/(loss) for the year"),
@@ -20,7 +20,64 @@ LABELS = {
 }
 NUMBER = re.compile(r"(?<![A-Za-z])(?:₹|Rs\.?\s*)?([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)")
 
-def extract_pdf_document(filename: str, content: bytes, source_url: str | None = None) -> dict:
+
+class OCRUnavailableError(RuntimeError):
+    """Raised when OCR was requested but its optional runtime is unavailable."""
+
+
+def _ocr_page_text(content: bytes, page_index: int) -> str:
+    """OCR one zero-based PDF page. Requires PyMuPDF, Pillow and Tesseract."""
+    try:
+        import fitz
+        import pytesseract
+        from PIL import Image
+    except ImportError as exc:
+        raise OCRUnavailableError(
+            "OCR dependencies are unavailable. Install the optional OCR dependencies and Tesseract."
+        ) from exc
+
+    try:
+        with fitz.open(stream=content, filetype="pdf") as document:
+            page = document.load_page(page_index)
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+            image = Image.open(io.BytesIO(pixmap.tobytes("png")))
+            return pytesseract.image_to_string(image, config="--psm 6")[:MAX_PAGE_TEXT_CHARS]
+    except Exception as exc:
+        if exc.__class__.__name__ in {"TesseractNotFoundError", "TesseractError"}:
+            raise OCRUnavailableError(
+                "Tesseract OCR is not installed or could not process this page. Install the Tesseract system package."
+            ) from exc
+        raise ValueError(f"OCR failed on PDF page {page_index + 1}: {exc}") from exc
+
+
+def _financial_candidates(pages: list[dict]) -> list[dict]:
+    candidates = []
+    for page in pages:
+        for line_number, line in enumerate(page["text"].splitlines(), start=1):
+            normalized = " ".join(line.lower().split())
+            for metric, aliases in LABELS.items():
+                if any(alias in normalized for alias in aliases):
+                    numbers = NUMBER.findall(line)
+                    if numbers:
+                        candidates.append({
+                            "metric": metric,
+                            "raw_line": line.strip()[:500],
+                            "numeric_candidates": numbers[:6],
+                            "page": page["page"],
+                            "line_number": line_number,
+                            "extraction_method": page["text_source"],
+                            "review_status": "needs_human_verification",
+                        })
+                    break
+    return candidates
+
+
+def extract_pdf_document(
+    filename: str,
+    content: bytes,
+    source_url: str | None = None,
+    enable_ocr: bool = False,
+) -> dict:
     if not content:
         raise ValueError("The uploaded PDF is empty")
     if len(content) > MAX_PDF_BYTES:
@@ -34,30 +91,35 @@ def extract_pdf_document(filename: str, content: bytes, source_url: str | None =
         if len(reader.pages) > MAX_PAGES:
             raise ValueError(f"PDF exceeds the {MAX_PAGES}-page processing limit")
         pages = []
-        for index, page in enumerate(reader.pages, start=1):
-            text = page.extract_text() or ""
-            pages.append({"page": index, "text": text})
-    except ValueError:
+        ocr_pages_used = 0
+        ocr_skipped_pages = []
+        for index, page in enumerate(reader.pages):
+            text = (page.extract_text() or "")[:MAX_PAGE_TEXT_CHARS]
+            has_text = bool(text.strip())
+            text_source = "pypdf_text_layer" if has_text else "no_text_detected"
+            if not has_text and enable_ocr:
+                if ocr_pages_used >= MAX_OCR_PAGES:
+                    ocr_skipped_pages.append(index + 1)
+                else:
+                    text = _ocr_page_text(content, index)
+                    text_source = "tesseract_ocr" if text.strip() else "no_text_detected"
+                    ocr_pages_used += 1
+            pages.append({"page": index + 1, "text": text, "text_source": text_source})
+    except (ValueError, OCRUnavailableError):
         raise
     except Exception as exc:
         raise ValueError(f"Could not read PDF: {exc}") from exc
 
-    candidates = []
-    for page in pages:
-        for line in page["text"].splitlines():
-            normalized = " ".join(line.lower().split())
-            for metric, aliases in LABELS.items():
-                if any(alias in normalized for alias in aliases):
-                    numbers = NUMBER.findall(line)
-                    if numbers:
-                        candidates.append({
-                            "metric": metric,
-                            "raw_line": line.strip()[:500],
-                            "numeric_candidates": numbers[:6],
-                            "page": page["page"],
-                            "review_status": "needs_human_verification",
-                        })
-                    break
+    candidates = _financial_candidates(pages)
+    methods = sorted({p["text_source"] for p in pages if p["text_source"] != "no_text_detected"})
+    if not methods:
+        method = "no_text_detected"
+    elif methods == ["pypdf_text_layer"]:
+        method = "pypdf_text_layer_no_ocr"
+    elif methods == ["tesseract_ocr"]:
+        method = "tesseract_ocr"
+    else:
+        method = "mixed_text_and_ocr"
 
     return {
         "filename": filename[:255],
@@ -65,9 +127,13 @@ def extract_pdf_document(filename: str, content: bytes, source_url: str | None =
         "source_url": source_url,
         "page_count": len(pages),
         "pages_with_text": sum(1 for p in pages if p["text"].strip()),
+        "ocr_requested": enable_ocr,
+        "ocr_pages_processed": ocr_pages_used,
+        "ocr_page_limit": MAX_OCR_PAGES,
+        "ocr_skipped_pages": ocr_skipped_pages,
         "pages": pages,
         "financial_candidates": candidates,
-        "extraction_method": "pypdf_text_layer_no_ocr",
+        "extraction_method": method,
         "verification_status": "unverified",
-        "warning": "Extracted text and numeric candidates are not verified financial facts. Confirm the exact statement, reporting period, unit, and page before adding an observation. Scanned/image-only pages require OCR or manual review.",
+        "warning": "Extracted text and numeric candidates are not verified financial facts. OCR may misread digits, signs, decimal points and table columns. Confirm the exact statement, reporting period, unit, and page before adding an observation. Candidates are never saved as observations automatically.",
     }
