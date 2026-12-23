@@ -104,7 +104,7 @@ async def preview_csv_import(file: UploadFile = File(...), source_name: str = Fo
     if len(raw) > 2_000_000:
         raise HTTPException(status_code=413, detail="CSV must be 2 MB or smaller")
     try:
-        return preview_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url)
+        return preview_ipo_csv(db, raw.decode("utf-8-sig"), source_name, source_url,\n                               hashlib.sha256(raw).hexdigest(), len(raw))
     except (UnicodeDecodeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
