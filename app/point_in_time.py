@@ -84,7 +84,7 @@ def build_point_in_time_dataset(db: Session) -> dict[str, Any]:
             else:
                 retrieved = retrieved.astimezone(timezone.utc)
             # Missing or timezone-free publication time is not point-in-time evidence.
-            if not published or published > cutoff or retrieved > cutoff:
+            if not published or published > cutoff or retrieved > cutoff or retrieved < published:
                 continue
             eligible.append((published, retrieved, obs.id, obs))
         # Deterministic tie-break: latest publication, then retrieval, then observation ID.
