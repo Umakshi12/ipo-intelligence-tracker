@@ -11,6 +11,7 @@ A research dashboard for Indian IPOs that separates **sourced exchange/company d
 - React + Vite manual-input scenario dashboard.
 - Experimental hand-weighted heuristic, explicitly not a trained or validated ML model.
 - RHP/DRHP PDF text extraction endpoint with page-level text, SHA-256 provenance and review-required financial candidates.
+- Read-only historical dataset quality report at `GET /api/v1/dataset/quality`, including duplicate issuer groups, missing-field rates and observation provenance completeness.
 - Point-in-time dataset endpoint with an explicit feature allowlist, timezone-aware publication/retrieval cutoff checks, retrieval-after-publication chronology validation and per-feature provenance.
 - Chronological holdout and expanding-window walk-forward benchmarks using a training-period median-return baseline; not an ML model.
 - Source governance registry that records terms, access method and pending-review status without enabling scraping.
@@ -66,6 +67,7 @@ Upload a PDF to `POST /api/v1/documents/extract` using multipart field `file` an
 
 ## Point-in-time dataset and backtest
 
+- `GET /api/v1/dataset/quality` reports duplicate IPO identity groups, missing IPO fields and observation provenance gaps without modifying data.
 - `GET /api/v1/dataset/point-in-time` builds eligible historical feature rows with provenance.
 - `GET /api/v1/backtest/point-in-time?train_fraction=0.7` evaluates a chronological holdout against a training-period median-return baseline.
 - `POST /api/v1/datasets/snapshots` creates a versioned dataset snapshot; list and retrieve snapshots with `GET /api/v1/datasets/snapshots` and `GET /api/v1/datasets/snapshots/{id}`.
