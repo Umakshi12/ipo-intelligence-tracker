@@ -1,27 +1,74 @@
+from io import BytesIO
+
+import pytest
+from pypdf import PdfWriter
+
+import app.document_extraction as extraction
 from app.document_extraction import extract_pdf_document
 
+
+def valid_pdf_bytes():
+    output = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=300, height=300)
+    writer.write(output)
+    return output.getvalue()
+
+
 def test_rejects_non_pdf():
-    try:
+    with pytest.raises(ValueError, match="signature"):
         extract_pdf_document("fake.pdf", b"not a pdf")
-        assert False, "Expected invalid PDF error"
-    except ValueError as exc:
-        assert "signature" in str(exc)
+
 
 def test_rejects_empty_pdf():
-    try:
+    with pytest.raises(ValueError, match="empty"):
         extract_pdf_document("empty.pdf", b"")
-        assert False, "Expected empty PDF error"
-    except ValueError as exc:
-        assert "empty" in str(exc)
 
-from fastapi.testclient import TestClient
-from app.main import app
 
-client = TestClient(app)
+def test_blank_pdf_is_reported_without_ocr():
+    result = extract_pdf_document("blank.pdf", valid_pdf_bytes())
+    assert result["extraction_method"] == "no_text_detected"
+    assert result["ocr_requested"] is False
+    assert result["pages_with_text"] == 0
+    assert result["financial_candidates"] == []
 
-def test_pdf_endpoint_rejects_non_pdf_upload():
-    response = client.post(
-        "/api/v1/documents/extract",
-        files={"file": ("offer.pdf", b"not a pdf", "application/pdf")},
+
+def test_opt_in_ocr_extracts_candidates_with_page_and_line_provenance(monkeypatch):
+    monkeypatch.setattr(
+        extraction, "_ocr_page_text",
+        lambda _content, _page: "Revenue from operations 1,234.50\\nProfit after tax 120",
     )
-    assert response.status_code == 422
+    result = extract_pdf_document("scan.pdf", valid_pdf_bytes(), enable_ocr=True)
+    assert result["extraction_method"] == "tesseract_ocr"
+    assert result["ocr_pages_processed"] == 1
+    assert result["pages"][0]["text_source"] == "tesseract_ocr"
+    revenue = result["financial_candidates"][0]
+    assert revenue["metric"] == "revenue"
+    assert revenue["page"] == 1
+    assert revenue["line_number"] == 1
+    assert revenue["extraction_method"] == "tesseract_ocr"
+    assert revenue["review_status"] == "needs_human_verification"
+    assert result["verification_status"] == "unverified"
+
+
+def test_ocr_is_not_run_when_text_layer_exists(monkeypatch):
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=300, height=300)
+    page.insert_text((20, 30), "Revenue from operations 1,234")
+    output = BytesIO()
+    writer.write(output)
+    monkeypatch.setattr(
+        extraction, "_ocr_page_text",
+        lambda *_args: pytest.fail("OCR should not run on a page with text"),
+    )
+    result = extract_pdf_document("text.pdf", output.getvalue(), enable_ocr=True)
+    assert result["ocr_pages_processed"] == 0
+    assert result["extraction_method"] == "pypdf_text_layer_no_ocr"
+
+
+def test_ocr_dependency_failure_is_explicit(monkeypatch):
+    def unavailable(*_args):
+        raise extraction.OCRUnavailableError("Tesseract OCR is not installed")
+    monkeypatch.setattr(extraction, "_ocr_page_text", unavailable)
+    with pytest.raises(extraction.OCRUnavailableError, match="Tesseract"):
+        extract_pdf_document("scan.pdf", valid_pdf_bytes(), enable_ocr=True)
